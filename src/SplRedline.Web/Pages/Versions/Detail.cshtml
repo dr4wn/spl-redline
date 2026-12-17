@@ -1,139 +1,147 @@
 @page "/versions/{id:int}"
 @using SplRedline.Core.Spl
-@using SplRedline.Core.Auth
 @model VersionDetailModel
 @{
     var h = Model.Version.Header;
     var w = Model.Workflow.Header;
     var name = Format.Version(h.SplVersion, h.LabelVersionId);
+    var baseName = Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0);
     ViewData["Title"] = $"{h.ProductTitle} {name}";
+    ViewData["Nav"] = "products";
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
-<p class="crumbs"><a href="/products/@h.SetId">@h.ProductTitle</a></p>
-<h1>@(h.SplVersion is int n ? $"SPL version {n}" : $"Label change {h.LabelVersionId}") <span class="status">@h.Status</span></h1>
+<div class="page-head">
+    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@h.ProductTitle</a></p>
+    <h1>@(h.SplVersion is int n ? $"SPL version {n}" : $"Label change {h.LabelVersionId}") <span class="@Format.StatusClass(h.Status)">@Format.Status(h.Status)</span></h1>
+    <dl class="facts">
+        @if (h.PublishedDate is { } published) { <div><dt>Published</dt><dd>@published.ToString("yyyy-MM-dd")</dd></div> }
+        @if (h.EffectiveDate is { } date) { <div><dt>@(h.SplVersion is null ? "Effective" : "Label revision")</dt><dd>@date.ToString("yyyy-MM-dd")</dd></div> }
+        <div><dt>Sections</dt><dd>@Model.Version.Sections.Count</dd></div>
+        <div><dt>SHA-256</dt><dd><code class="hash" title="@w.CurrentHash">@w.CurrentHash[..16]…</code></dd></div>
+    </dl>
+</div>
 
-@if (Model.Done is not null) { <p class="notice" role="status">@Model.Done</p> }
-@if (Model.Error is not null) { <p class="notice strong" role="alert">@Model.Error</p> }
+@if (Model.Done is not null) { <div class="callout ok" role="status"><p>@Model.Done</p></div> }
+@if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
+@if (!w.StoredHashMatches) { <div class="callout error" role="alert"><p>The stored content hash does not match the content. The text was changed outside the application.</p></div> }
 
-<dl class="meta">
-    @if (h.SplVersion is not null)
-    {
-        <dt>Published</dt><dd>@h.PublishedDate?.ToString("yyyy-MM-dd")</dd>
-    }
-    @if (h.EffectiveDate is { } date)
-    {
-        <dt>@(h.SplVersion is null ? "Effective date" : "Label revision")</dt><dd>@date.ToString("yyyy-MM-dd")</dd>
-    }
-    <dt>SHA-256</dt><dd><code class="hash">@w.CurrentHash</code>@if (!w.StoredHashMatches) { <strong> stored hash does not match content</strong> }</dd>
-</dl>
+<div class="doc-layout">
+    <aside class="rail" aria-labelledby="cc-heading">
+        <h2 id="cc-heading">Change control</h2>
+        @if (w.ChangeTitle is not null)
+        {
+            <div class="rail-section">
+                <h3>@w.ChangeTitle</h3>
+                <p class="note">@w.Justification</p>
+                <dl class="facts">
+                    <div><dt>Author</dt><dd>@w.CreatedByName</dd></div>
+                    <div><dt>Based on</dt><dd><a href="/versions/@w.BasedOnVersionId">@baseName</a> · <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">view redline</a></dd></div>
+                    <div><dt>Reviewer signature</dt><dd>@(h.Status == "Draft" ? "decided at submission" : w.RequiresReview ? "required" : "not required")</dd></div>
+                </dl>
+            </div>
+        }
 
-<section aria-labelledby="cc-heading" class="change-control">
-    <h2 id="cc-heading">Change control</h2>
-    @if (w.ChangeTitle is not null)
-    {
-        <dl class="meta">
-            <dt>Change</dt><dd>@w.ChangeTitle</dd>
-            <dt>Justification</dt><dd>@w.Justification</dd>
-            <dt>Author</dt><dd>@w.CreatedByName</dd>
-            <dt>Based on</dt><dd><a href="/versions/@w.BasedOnVersionId">@Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0)</a>,
-                <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">see redline</a></dd>
-            <dt>Reviewer signature</dt><dd>@(h.Status == "Draft" ? "decided at submission" : w.RequiresReview ? "required" : "not required")</dd>
-        </dl>
-    }
+        @if (Model.Workflow.Signatures.Count > 0)
+        {
+            <div class="rail-section">
+                <h3>Signatures</h3>
+                <ol class="sig-list">
+                    @foreach (var s in Model.Workflow.Signatures)
+                    {
+                        <li>
+                            <span class="meaning">@s.Meaning</span>
+                            <span>@s.UserDisplayName <span class="meta">@s.SignedUtc.ToString("yyyy-MM-dd HH:mm") UTC · <code title="@s.ContentHash">@s.ContentHash[..8]</code></span></span>
+                            @if (s.MatchesContent) { <span class="check ok">Matches current content</span> }
+                            else { <span class="check bad">Content changed after signing</span> }
+                        </li>
+                    }
+                </ol>
+            </div>
+        }
 
-    @if (Model.Workflow.Signatures.Count > 0)
-    {
-        <h3 id="sig-heading">Signatures</h3>
-        <div class="table-wrap" role="region" aria-labelledby="sig-heading" tabindex="0">
-        <table>
-            <thead><tr><th scope="col">Meaning</th><th scope="col">Signed by</th><th scope="col">Signed (UTC)</th><th scope="col">Content SHA-256</th><th scope="col">Matches current content</th></tr></thead>
-            <tbody>
-            @foreach (var s in Model.Workflow.Signatures)
-            {
-                <tr>
-                    <td>@s.Meaning</td><td>@s.UserDisplayName</td><td>@s.SignedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                    <td><code title="@s.ContentHash">@s.ContentHash[..12]</code></td>
-                    <td>@(s.MatchesContent ? "yes" : "no, content changed after signing")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
+        <div class="rail-section">
+            <h3>History</h3>
+            <ol class="timeline">
+                @foreach (var t in Model.Workflow.Transitions)
+                {
+                    <li><time>@t.OccurredUtc.ToString("yyyy-MM-dd HH:mm") UTC</time>@($"{(t.FromStatus is null ? "" : $"{Format.Status(t.FromStatus)} → ")}{Format.Status(t.ToStatus)} by {t.UserName}{(t.Reason is null ? "" : $": {t.Reason}")}")</li>
+                }
+            </ol>
         </div>
-    }
 
-    <h3>History</h3>
-    <ol class="history">
-        @foreach (var t in Model.Workflow.Transitions)
+        @if (!signedIn && w.ChangeTitle is not null && h.Status is "Draft" or "InReview" or "Approved")
         {
-            <li><time>@t.OccurredUtc.ToString("yyyy-MM-dd HH:mm")</time> @($"{(t.FromStatus is null ? "" : $"{t.FromStatus} → ")}{t.ToStatus} by {t.UserName}{(t.Reason is null ? "" : $": {t.Reason}")}")</li>
+            <p class="note"><a href="/account/login?ReturnUrl=/versions/@h.LabelVersionId">Sign in</a> to act on this change.</p>
         }
-    </ol>
-
-    @if (User.Identity?.IsAuthenticated == true)
-    {
-        @if (h.Status == "Draft" && Model.IsAuthor)
+        @if (signedIn)
         {
-            <p>Edit sections below, check the <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">redline</a>, then sign to submit.</p>
-            await SignForm("Submit", "Authored", "Sign and submit for review");
-            await ReasonForm("Reject", "Withdraw this draft", "Why withdraw it");
-        }
-        @if (h.Status == "InReview" && !Model.IsAuthor)
-        {
-            @if (Model.Can(Roles.Reviewer) && !Model.SignedThisRound) { await SignForm("Review", "Reviewed", "Sign review"); }
-            @if (Model.Can(Roles.QAApprover)) { await SignForm("Approve", "Approved", "Sign approval"); }
-            @if (Model.Can(Roles.Reviewer) || Model.Can(Roles.QAApprover))
+            @if (h.Status == "Draft" && Model.IsAuthor)
             {
-                await ReasonForm("SendBack", "Send back to author", "What needs to change");
-                await ReasonForm("Reject", "Reject change", "Why reject it");
+                <p class="note">Edit sections, check the <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">redline</a>, then sign to submit.</p>
+                await SignForm("Submit", "Authored", "Sign and submit for review");
+                await ReasonForm("Reject", "Withdraw draft", "Why withdraw it", "danger");
+            }
+            @if (h.Status == "InReview" && !Model.IsAuthor)
+            {
+                @if (Model.Can(Roles.Reviewer) && !Model.SignedThisRound) { await SignForm("Review", "Reviewed", "Sign review"); }
+                @if (Model.Can(Roles.QAApprover)) { await SignForm("Approve", "Approved", "Sign approval"); }
+                @if (Model.Can(Roles.Reviewer) || Model.Can(Roles.QAApprover))
+                {
+                    await ReasonForm("SendBack", "Send back to author", "What needs to change", "secondary");
+                    await ReasonForm("Reject", "Reject change", "Why reject it", "danger");
+                }
+            }
+            @if (h.Status == "Approved" && Model.Can(Roles.QAApprover))
+            {
+                <form method="post" asp-page-handler="Effective" class="action">
+                    <h3>Make Effective</h3>
+                    <div class="field">
+                        <label for="EffectiveDate">Effective date</label>
+                        <input type="date" id="EffectiveDate" name="EffectiveDate" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")">
+                    </div>
+                    <button type="submit" class="block">Make Effective, supersede @baseName</button>
+                </form>
+                @if (!Model.IsAuthor) { await ReasonForm("Reject", "Reject change", "Why reject it", "danger"); }
             }
         }
-        @if (h.Status == "Approved" && Model.Can(Roles.QAApprover))
-        {
-            <form method="post" asp-page-handler="Effective" class="stack action">
-                <h3>Make Effective</h3>
-                <div>
-                    <label for="EffectiveDate">Effective date</label>
-                    <input type="date" id="EffectiveDate" name="EffectiveDate" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")">
-                </div>
-                <button type="submit">Make Effective and supersede @Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0)</button>
-            </form>
-            @if (!Model.IsAuthor) { await ReasonForm("Reject", "Reject change", "Why reject it"); }
-        }
-    }
-</section>
+    </aside>
 
-<nav aria-labelledby="toc-heading" class="toc">
-    <h2 id="toc-heading">Contents</h2>
-    @{ Toc(null); }
-</nav>
-
-@{ Body(null, 0); }
+    <article class="doc" aria-labelledby="doc-heading">
+        <h2 id="doc-heading" class="sr-only">Label text</h2>
+        <details class="disclosure toc">
+            <summary>Contents, @Model.Version.Sections.Count sections</summary>
+            <nav aria-label="Label contents">@{ Toc(null); }</nav>
+        </details>
+        @{ Body(null, 0); }
+    </article>
+</div>
 
 @functions {
     async Task SignForm(string handler, string meaning, string button)
     {
         var id = $"pw-{handler}";
-        <form method="post" asp-page-handler="@handler" class="stack action sign">
+        <form method="post" asp-page-handler="@handler" class="action">
             <h3>@button</h3>
-            <p>Signing as <strong>@User.FindFirstValue(RoleClaimsFactory.DisplayNameClaim)</strong>, meaning <strong>@meaning</strong>,
-                for content <code class="hash">@Model.Workflow.Header.CurrentHash</code>.</p>
+            <p class="signing-as">Signing as <strong>@User.FindFirstValue(RoleClaimsFactory.DisplayNameClaim)</strong> with meaning
+                <strong>@meaning</strong> for content <code class="hash">@Model.Workflow.Header.CurrentHash</code></p>
             <input type="hidden" name="ExpectedHash" value="@Model.Workflow.Header.CurrentHash">
-            <div>
-                <label for="@id">Re-enter your password to sign</label>
+            <div class="field">
+                <label for="@id">Password</label>
                 <input type="password" id="@id" name="Password" autocomplete="current-password" required>
             </div>
-            <button type="submit">@button</button>
+            <button type="submit" class="sign block">@button</button>
         </form>
     }
 
-    async Task ReasonForm(string handler, string button, string label)
+    async Task ReasonForm(string handler, string button, string label, string style)
     {
         var id = $"reason-{handler}";
-        <form method="post" asp-page-handler="@handler" class="stack action">
-            <div>
+        <form method="post" asp-page-handler="@handler" class="action">
+            <div class="field">
                 <label for="@id">@label</label>
                 <textarea id="@id" name="Reason" rows="2" maxlength="1000" required></textarea>
             </div>
-            <button type="submit">@button</button>
+            <button type="submit" class="@style block">@button</button>
         </form>
     }
 
@@ -156,11 +164,10 @@
         {
             var level = Math.Min(2 + depth, 6);
             <section id="s@(s.LabelSectionId)" class="label-section">
-                @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (s.IsHighRisk) { <span class="badge">High risk</span> }@Html.Raw($"</h{level}>")
-                @if (editable)
-                {
-                    <p><a href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a></p>
-                }
+                <div class="section-head l@(level)">
+                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
+                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a> }
+                </div>
                 <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
                 @{ Body(s.LabelSectionId, depth + 1); }
             </section>

@@ -145,7 +145,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         var home = await (await Login(client, name, WebFixture.Password)).Content.ReadAsStringAsync();
         Assert.Contains("LISINOPRIL TABLET", home);
         Assert.Contains("Demo Reviewer", home);
-        Assert.Contains("(Reviewer)", home);
+        Assert.Contains("<span class=\"roles\">Reviewer</span>", home);
 
         var after = await (await PostForm(client, "/", "/account/logout", [])).Content.ReadAsStringAsync();
         Assert.DoesNotContain("Demo Reviewer", after);
@@ -214,8 +214,8 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         var effective = await PostForm(qa, page, $"{page}?handler=Effective", new() { ["EffectiveDate"] = "2026-12-17" });
         var done = await effective.Content.ReadAsStringAsync();
         Assert.Contains("Now Effective.", done);
-        Assert.Contains("<span class=\"status\">Effective</span>", done);
-        Assert.Equal(3, Regex.Matches(done, "<td>yes</td>").Count);
+        Assert.Contains("<span class=\"badge s-effective\">Effective</span>", done);
+        Assert.Equal(3, Regex.Matches(done, "Matches current content").Count);
 
         Assert.Contains("MadeEffective", await qa.GetStringAsync("/audit"));
         Assert.Equal(HttpStatusCode.Forbidden, (await author.GetAsync("/audit")).StatusCode);

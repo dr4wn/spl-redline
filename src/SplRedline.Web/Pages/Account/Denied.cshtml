@@ -1,5 +1,7 @@
 @page "/account/denied"
 @{ ViewData["Title"] = "Not permitted"; Response.StatusCode = 403; }
 
-<h1>Not permitted</h1>
-<p>Your account does not hold the role this page needs.</p>
+<div class="narrow">
+    <h1>Not permitted</h1>
+    <p class="help">Your account does not hold the role this page needs. <a href="/">Back to products</a></p>
+</div>

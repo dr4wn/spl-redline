@@ -2,66 +2,77 @@
 @model ProductDetailModel
 @{
     ViewData["Title"] = Model.Product.Title;
+    ViewData["Nav"] = "products";
     var versions = Model.Versions;
 }
-<h1>@Model.Product.Title</h1>
-@if (Model.Error is not null) { <p class="notice strong" role="alert">@Model.Error</p> }
-<dl class="meta">
-    <dt>Labeler</dt><dd>@Model.Product.Labeler</dd>
-    <dt>Set ID</dt><dd><code>@Model.Product.SetId</code></dd>
-    <dt>NDCs</dt><dd>@string.Join(", ", Model.Product.Ndcs.Select(n => n.Code))</dd>
-</dl>
+<div class="page-head">
+    <p class="crumbs"><a href="/">Products</a></p>
+    <h1>@Model.Product.Title</h1>
+    <dl class="facts">
+        <div><dt>Labeler</dt><dd>@Model.Product.Labeler</dd></div>
+        <div><dt>Set ID</dt><dd><code>@Model.Product.SetId</code></dd></div>
+        <div><dt>NDCs</dt><dd>@string.Join(", ", Model.Product.Ndcs.Select(n => n.Code))</dd></div>
+    </dl>
+</div>
+
+@if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
 
 @if (Model.OpenChange is { } open)
 {
-    <p class="notice">Open change: <a href="/versions/@open.LabelVersionId">@Format.Version(open.SplVersion, open.LabelVersionId)</a> (@open.Status)</p>
+    <div class="callout info"><p>Open change: <a href="/versions/@open.LabelVersionId">@Format.Version(open.SplVersion, open.LabelVersionId)</a>
+        <span class="@Format.StatusClass(open.Status)">@Format.Status(open.Status)</span></p></div>
 }
 else if (Model.HasEffective && User.IsInRole(Roles.Author))
 {
-    <form method="post" asp-page-handler="Start" class="stack action">
-        <h2>Start a label change</h2>
-        <div>
-            <label for="ChangeTitle">Change title</label>
-            <input id="ChangeTitle" name="ChangeTitle" maxlength="200" required value="@Model.ChangeTitle">
-        </div>
-        <div>
-            <label for="Justification">Justification</label>
-            <textarea id="Justification" name="Justification" rows="3" maxlength="4000" required>@Model.Justification</textarea>
-        </div>
-        <button type="submit">Create draft from the Effective label</button>
-    </form>
-}
-
-@if (versions.Count > 1)
-{
-    <form method="get" action="/compare" class="compare">
-        <h2>Compare two versions</h2>
-        <label for="from">From</label>
-        <select id="from" name="from">
-            @foreach (var v in versions)
-            {
-                <option value="@v.LabelVersionId" selected="@(v == versions[1])">@Label(v)</option>
-            }
-        </select>
-        <label for="to">To</label>
-        <select id="to" name="to">
-            @foreach (var v in versions)
-            {
-                <option value="@v.LabelVersionId" selected="@(v == versions[0])">@Label(v)</option>
-            }
-        </select>
-        <button type="submit">Compare</button>
-    </form>
+    <details class="disclosure" open="@(Model.Error is not null)">
+        <summary>Start a label change</summary>
+        <form method="post" asp-page-handler="Start" class="disclosure-body">
+            <div class="field">
+                <label for="ChangeTitle">Change title</label>
+                <input id="ChangeTitle" name="ChangeTitle" maxlength="200" required value="@Model.ChangeTitle">
+            </div>
+            <div class="field">
+                <label for="Justification">Justification</label>
+                <textarea id="Justification" name="Justification" rows="3" maxlength="4000" required>@Model.Justification</textarea>
+            </div>
+            <button type="submit">Create draft from Effective label</button>
+        </form>
+    </details>
 }
 
 <h2 id="history-heading">Version history</h2>
+@if (versions.Count > 1)
+{
+    <form method="get" action="/compare" class="toolbar" aria-label="Compare two versions">
+        <div class="field">
+            <label for="from">Compare from</label>
+            <select id="from" name="from">
+                @foreach (var v in versions)
+                {
+                    <option value="@v.LabelVersionId" selected="@(v == versions[1])">@Label(v)</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="to">to</label>
+            <select id="to" name="to">
+                @foreach (var v in versions)
+                {
+                    <option value="@v.LabelVersionId" selected="@(v == versions[0])">@Label(v)</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="secondary">Show redline</button>
+    </form>
+}
+
 <div class="table-wrap" role="region" aria-labelledby="history-heading" tabindex="0">
 <table>
     <caption class="sr-only">Versions, newest first</caption>
     <thead>
         <tr>
-            <th scope="col">SPL version</th><th scope="col">Status</th><th scope="col">Published</th>
-            <th scope="col">Label revision</th><th scope="col">Sections</th><th scope="col">SHA-256</th><th scope="col">Changes</th>
+            <th scope="col">Version</th><th scope="col">Status</th><th scope="col">Published</th>
+            <th scope="col">Label revision</th><th scope="col" class="num">Sections</th><th scope="col">SHA-256</th><th scope="col">Changes</th>
         </tr>
     </thead>
     <tbody>
@@ -71,11 +82,11 @@ else if (Model.HasEffective && User.IsInRole(Roles.Author))
             var previous = i + 1 < versions.Count ? versions[i + 1] : null;
             <tr>
                 <td><a href="/versions/@v.LabelVersionId">@Format.Version(v.SplVersion, v.LabelVersionId)</a></td>
-                <td>@v.Status</td>
-                <td>@v.PublishedDate?.ToString("yyyy-MM-dd")</td>
-                <td>@v.EffectiveDate?.ToString("yyyy-MM-dd")</td>
+                <td><span class="@Format.StatusClass(v.Status)">@Format.Status(v.Status)</span></td>
+                <td class="date">@v.PublishedDate?.ToString("yyyy-MM-dd")</td>
+                <td class="date">@v.EffectiveDate?.ToString("yyyy-MM-dd")</td>
                 <td class="num">@v.SectionCount</td>
-                <td><code title="@v.ContentHash">@v.ContentHash[..12]</code></td>
+                <td><code class="hash" title="@v.ContentHash">@v.ContentHash[..12]</code></td>
                 <td>
                     @if (previous is not null)
                     {
@@ -91,5 +102,5 @@ else if (Model.HasEffective && User.IsInRole(Roles.Author))
 
 @functions {
     static string Label(VersionSummary v) =>
-        $"{Format.Version(v.SplVersion, v.LabelVersionId)} · {v.Status} · {v.PublishedDate:yyyy-MM-dd}";
+        $"{Format.Version(v.SplVersion, v.LabelVersionId)} · {Format.Status(v.Status)}{(v.PublishedDate is { } d ? $" · {d:yyyy-MM-dd}" : "")}";
 }

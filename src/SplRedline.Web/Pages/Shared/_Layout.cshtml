@@ -8,10 +8,18 @@
 </head>
 <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="site">
-        <a href="/" class="brand">spl-redline</a>
-        <span class="tagline">SPL label versions and redlines, public DailyMed data</span>
-        <partial name="_UserNav" />
+    <header class="appbar">
+        <div class="appbar-inner">
+            <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>spl-redline</a>
+            <nav class="appnav" aria-label="Main">
+                <a href="/" aria-current="@(ViewData["Nav"] as string == "products" ? "page" : null)">Products</a>
+                @if (User.IsInRole(Roles.Admin) || User.IsInRole(Roles.QAApprover))
+                {
+                    <a href="/audit" aria-current="@(ViewData["Nav"] as string == "audit" ? "page" : null)">Audit trail</a>
+                }
+            </nav>
+            <partial name="_UserNav" />
+        </div>
     </header>
     <main id="main">
         @RenderBody()
