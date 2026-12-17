@@ -76,4 +76,25 @@ public class SplParserTests
     [Fact]
     public void Rejects_non_spl_xml() =>
         Assert.Throws<FormatException>(() => SplParser.Parse("<html/>"));
+
+    [Theory]
+    [InlineData(3), InlineData(20), InlineData(35), InlineData(36)]
+    public void Unchanged_section_xml_round_trips_through_the_edit_parser(int version)
+    {
+        foreach (var s in SplParser.Parse(Fixture(version)).Sections)
+        {
+            var (xml, text) = SplParser.ParseFragment(s.ContentXml);
+            Assert.Equal(s.ContentXml, xml);
+            Assert.Equal(s.ContentText, text);
+        }
+    }
+
+    [Theory]
+    [InlineData("<paragraph>open")]
+    [InlineData("<script>alert(1)</script>")]
+    [InlineData("<paragraph xmlns=\"urn:other\">x</paragraph>")]
+    [InlineData("</text><text>")]
+    [InlineData("<!DOCTYPE x [<!ENTITY e \"boom\">]><paragraph>&e;</paragraph>")]
+    public void Edit_parser_rejects_bad_fragments(string xml) =>
+        Assert.Throws<FormatException>(() => SplParser.ParseFragment(xml));
 }

@@ -1,5 +1,8 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
+using SplRedline.Core.Auth;
 using SplRedline.Core.Data;
+using SplRedline.Core.Workflow;
 using SplRedline.Web;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +10,25 @@ var builder = WebApplication.CreateBuilder(args);
 var appCs = builder.Configuration.GetConnectionString("App")
     ?? throw new InvalidOperationException("ConnectionStrings:App is not set (env ConnectionStrings__App).");
 builder.Services.AddSingleton(new LabelReadStore(appCs));
+builder.Services.AddSingleton(new WorkflowStore(appCs));
+builder.Services.AddScoped<Signing>();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddSplRedlineIdentity(appCs).AddSignInManager();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.LoginPath = "/account/login";
+    o.LogoutPath = "/account/logout";
+    o.AccessDeniedPath = "/account/denied";
+    o.Cookie.Name = "splredline.auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    o.SlidingExpiration = true;
+});
+// role or deactivation changes reach live sessions within a minute, not the default 30
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+builder.Services.AddAuthorization();
 builder.Services.AddRazorPages();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -30,6 +52,8 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
 app.MapOpenApi();

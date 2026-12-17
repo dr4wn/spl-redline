@@ -1,0 +1,31 @@
+@page "/versions/{id:int}/sections/{sectionId:int}/edit"
+@model EditSectionModel
+@{
+    var title = Model.Section.Title.Length > 0 ? Model.Section.Title : Model.Section.LoincDisplayName;
+    ViewData["Title"] = $"Edit {title}";
+    ViewData["Nav"] = "products";
+}
+<div class="page-head">
+    <p class="crumbs"><a href="/products/@Model.Header.SetId">@Model.Header.ProductTitle</a> / <a href="/versions/@Model.Header.LabelVersionId#s@(Model.Section.LabelSectionId)">Label change @Model.Header.LabelVersionId</a></p>
+    <h1>Edit section @if (Model.Section.IsHighRisk) { <span class="badge risk">High risk</span> }</h1>
+    <p class="subhead">@title</p>
+</div>
+
+@if (Model.Error is not null) { <div class="callout error" role="alert" id="edit-error"><p>@Model.Error</p></div> }
+
+<form method="post">
+    <input type="hidden" asp-for="ExpectedHash">
+    <div class="field">
+        <label for="ContentXml">SPL XML</label>
+        <p class="help" id="xml-help">Allowed elements: paragraph, content, list, item, table and its parts, br, sup, sub, linkHtml, renderMultiMedia, footnote.
+            Saving re-derives the text and the content hash.</p>
+        <textarea id="ContentXml" name="ContentXml" rows="24" spellcheck="false" class="code"
+            aria-describedby="xml-help@(Model.Error is null ? "" : " edit-error")">
+@* browsers drop one newline after the opening tag; this one, so stored xml keeps its own *@
+@Model.ContentXml</textarea>
+    </div>
+    <div class="toolbar">
+        <button type="submit">Save section</button>
+        <a href="/versions/@Model.Header.LabelVersionId#s@(Model.Section.LabelSectionId)">Cancel</a>
+    </div>
+</form>

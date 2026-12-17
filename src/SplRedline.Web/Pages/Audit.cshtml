@@ -1,0 +1,31 @@
+@page "/audit"
+@model AuditModel
+@{ ViewData["Title"] = "Audit trail"; ViewData["Nav"] = "audit"; }
+
+<div class="page-head">
+    <h1>Audit trail</h1>
+    <p class="subhead">Append-only ledger table: the database rejects updates and deletes. Newest first.</p>
+</div>
+
+<div class="table-wrap" role="region" aria-labelledby="audit-caption" tabindex="0">
+<table>
+    <caption id="audit-caption" class="sr-only">Audit events, newest first</caption>
+    <thead><tr><th scope="col">When (UTC)</th><th scope="col">User</th><th scope="col">Action</th><th scope="col">Entity</th><th scope="col">Detail</th></tr></thead>
+    <tbody>
+    @foreach (var e in Model.Events)
+    {
+        <tr>
+            <td class="date">@e.OccurredUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+            <td>@e.UserName</td>
+            <td><span class="badge plain">@e.Action</span></td>
+            <td>@if (e.EntityType == "LabelVersion") { <a href="/versions/@e.EntityId">version @e.EntityId</a> } else { @e.EntityType }</td>
+            <td class="detail">@e.Detail</td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+@if (Model.Events.Count == AuditModel.PageSize)
+{
+    <p><a href="/audit?before=@Model.Events[^1].AuditEventId">Older events</a></p>
+}

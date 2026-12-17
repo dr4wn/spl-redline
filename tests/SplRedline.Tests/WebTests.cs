@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using SplRedline.Core.Import;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using SplRedline.Core.Auth;
 
 namespace SplRedline.Tests;
 
@@ -11,12 +15,31 @@ public sealed class WebFixture : IAsyncLifetime
     readonly SqlServerFixture _sql = new();
     WebApplicationFactory<Program> _factory = null!;
     public HttpClient Client { get; private set; } = null!;
+    public static readonly string Password = $"Aa1-{Guid.NewGuid():N}";
+    // separate product for change-control tests so read-only tests keep a fixed history
+    public Guid WorkflowSetId { get; } = Guid.NewGuid();
+
+    // fresh cookie jar per caller, so one test's sign-in never leaks into another
+    public HttpClient NewClient() => _factory.CreateClient();
+    public HttpClient NewClientNoRedirect() => _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+    public async Task<string> CreateUserAsync(params string[] roles)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = new AppUser { UserName = $"u{Guid.NewGuid():N}"[..12], DisplayName = $"Demo {string.Join("+", roles)}" };
+        Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+        foreach (var r in roles)
+            Assert.True((await users.AddToRoleAsync(user, r)).Succeeded);
+        return user.UserName;
+    }
     public Dictionary<int, int> VersionIds { get; } = [];
 
     public async Task InitializeAsync()
     {
         await _sql.InitializeAsync();
         await new LabelImporter(new FixtureSource(3, 20, 35, 36), _sql.AppCs).ImportAsync(SplParserTests.LisinoprilSetId, "test");
+        await new LabelImporter(new FixtureSource(35) { SetId = WorkflowSetId }, _sql.AppCs).ImportAsync(WorkflowSetId, "test");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:App", _sql.AppCs));
         Client = _factory.CreateClient();
 
@@ -81,5 +104,160 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     {
         var resp = await Client.GetAsync("/");
         Assert.Contains("default-src 'self'", resp.Headers.GetValues("Content-Security-Policy").Single());
+    }
+
+    static async Task<HttpResponseMessage> PostForm(HttpClient client, string getUrl, string postUrl, Dictionary<string, string> fields)
+    {
+        var page = await client.GetStringAsync(getUrl);
+        fields["__RequestVerificationToken"] = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+        return await client.PostAsync(postUrl, new FormUrlEncodedContent(fields));
+    }
+
+    static Task<HttpResponseMessage> Login(HttpClient client, string user, string password) =>
+        PostForm(client, "/account/login", "/account/login", new() { ["UserName"] = user, ["Password"] = password });
+
+    async Task<HttpClient> SignedIn(params string[] roles)
+    {
+        var client = web.NewClient();
+        Assert.Equal(HttpStatusCode.OK, (await Login(client, await web.CreateUserAsync(roles), WebFixture.Password)).StatusCode);
+        return client;
+    }
+
+    // posts a form on the page, carrying the page's content hash the way the browser does
+    static async Task<(HttpStatusCode Status, string Html)> Sign(HttpClient client, string page, string handler, string password)
+    {
+        var html = await client.GetStringAsync(page);
+        var hash = Regex.Match(html, "name=\"ExpectedHash\" value=\"([0-9A-F]{64})\"").Groups[1].Value;
+        var resp = await PostForm(client, page, $"{page}?handler={handler}", new() { ["ExpectedHash"] = hash, ["Password"] = password });
+        return (resp.StatusCode, await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Sign_in_shows_roles_and_sign_out_ends_session()
+    {
+        var name = await web.CreateUserAsync(Roles.Reviewer);
+        var client = web.NewClient();
+
+        var bad = await (await Login(client, name, "wrong-password-1")).Content.ReadAsStringAsync();
+        Assert.Contains("Sign-in failed", bad);
+        Assert.Contains("Sign-in failed", await (await Login(client, "nobody-here", "wrong-password-1")).Content.ReadAsStringAsync());
+
+        var home = await (await Login(client, name, WebFixture.Password)).Content.ReadAsStringAsync();
+        Assert.Contains("LISINOPRIL TABLET", home);
+        Assert.Contains("Demo Reviewer", home);
+        Assert.Contains("<span class=\"roles\">Reviewer</span>", home);
+
+        var after = await (await PostForm(client, "/", "/account/logout", [])).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Demo Reviewer", after);
+        Assert.Contains("href=\"/account/login\"", after);
+    }
+
+    [Fact]
+    public async Task Theme_choice_is_a_cookie_and_redirects_stay_local()
+    {
+        var client = web.NewClient();
+        Assert.Contains("<html lang=\"en\">", await client.GetStringAsync("/"));
+        Assert.Contains("value=\"system\" aria-pressed=\"true\"", await client.GetStringAsync("/"));
+
+        var dark = await PostForm(client, "/", "/theme", new() { ["theme"] = "dark", ["returnUrl"] = "/account/login" });
+        Assert.Equal("/account/login", dark.RequestMessage!.RequestUri!.AbsolutePath);
+        var html = await dark.Content.ReadAsStringAsync();
+        Assert.Contains("<html lang=\"en\" class=\"theme-dark\">", html);
+        Assert.Contains("value=\"dark\" aria-pressed=\"true\"", html);
+
+        // unknown values fall back to the system setting; foreign return urls go home
+        var noFollow = web.NewClientNoRedirect();
+        var resp = await PostForm(noFollow, "/", "/theme", new() { ["theme"] = "<script>", ["returnUrl"] = "https://evil.example/" });
+        Assert.Equal("/", resp.Headers.Location!.ToString());
+        Assert.Contains(resp.Headers.GetValues("Set-Cookie"), c => c.StartsWith("splredline.theme=;"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/theme")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sign_out_needs_post_with_antiforgery_and_redirects_stay_local()
+    {
+        var client = web.NewClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/account/logout")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/account/logout", new FormUrlEncodedContent([]))).StatusCode);
+
+        var name = await web.CreateUserAsync(Roles.Author);
+        var noFollow = web.NewClientNoRedirect();
+        var page = await noFollow.GetStringAsync("/account/login");
+        var token = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+        var resp = await noFollow.PostAsync("/account/login?returnUrl=https%3A%2F%2Fevil.example%2F", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["UserName"] = name, ["Password"] = WebFixture.Password, ["__RequestVerificationToken"] = token,
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        Assert.Equal("/", resp.Headers.Location?.OriginalString);
+        Assert.Contains("httponly", string.Join(";", resp.Headers.GetValues("Set-Cookie")).ToLowerInvariant());
+    }
+
+    [Fact]
+    public async Task Change_moves_from_draft_to_effective_through_the_pages()
+    {
+        var product = $"/products/{web.WorkflowSetId}";
+        var author = await SignedIn(Roles.Author);
+        var start = await PostForm(author, product, $"{product}?handler=Start",
+            new() { ["ChangeTitle"] = "Boxed warning wording", ["Justification"] = "Test change" });
+        var page = start.RequestMessage!.RequestUri!.AbsolutePath;
+        Assert.Matches("^/versions/\\d+$", page);
+        Assert.Contains("Label change", await start.Content.ReadAsStringAsync());
+
+        // edit the first section through its form, keeping what was there
+        var html = await author.GetStringAsync(page);
+        var edit = Regex.Match(html, $"{page}/sections/\\d+/edit").Value;
+        var form = await author.GetStringAsync(edit);
+        // parse the textarea as a browser does: one newline after the opening tag is dropped
+        var raw = Regex.Match(form, "<textarea[^>]*name=\"ContentXml\"[^>]*>(.*?)</textarea>", RegexOptions.Singleline).Groups[1].Value;
+        var xml = WebUtility.HtmlDecode(raw.StartsWith('\n') ? raw[1..] : raw);
+        var hash = Regex.Match(form, "name=\"ExpectedHash\" value=\"([0-9A-F]{64})\"").Groups[1].Value;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await PostForm(author, edit, edit,
+            new() { ["ContentXml"] = "<paragraph>unclosed", ["ExpectedHash"] = hash })).StatusCode);
+        // saving untouched text keeps the hash, so the form round trip is lossless
+        Assert.Equal(HttpStatusCode.OK, (await PostForm(author, edit, edit, new() { ["ContentXml"] = xml, ["ExpectedHash"] = hash })).StatusCode);
+        Assert.Contains($"value=\"{hash}\"", await author.GetStringAsync(edit));
+        Assert.Equal(HttpStatusCode.OK, (await PostForm(author, edit, edit,
+            new() { ["ContentXml"] = xml + "<paragraph>Added by test.</paragraph>", ["ExpectedHash"] = hash })).StatusCode);
+        var edited = await author.GetStringAsync(page);
+        Assert.Contains("Added by test.", edited);
+        // gist in the rail links the one changed section, and the section carries the click-through
+        var sectionId = Regex.Match(edit, "/sections/(\\d+)/edit").Groups[1].Value;
+        Assert.Contains("1 modified · 0 added · 0 removed", edited);
+        Assert.Matches($"<ol class=\"gist-list\">\\s*<li>\\s*<a href=\"#s{sectionId}\">", edited);
+        Assert.Contains($"<section id=\"s{sectionId}\" class=\"label-section changed\">", edited);
+        Assert.Contains("Change 1 of 1", edited);
+
+        Assert.Equal(HttpStatusCode.OK, (await Sign(author, page, "Submit", WebFixture.Password)).Status);
+
+        var reviewer = await SignedIn(Roles.Reviewer);
+        Assert.Equal(HttpStatusCode.OK, (await Sign(reviewer, page, "Review", WebFixture.Password)).Status);
+
+        var qa = await SignedIn(Roles.QAApprover);
+        var wrong = await Sign(qa, page, "Approve", "not-the-password");
+        Assert.Equal(HttpStatusCode.Forbidden, wrong.Status);
+        Assert.Contains("Password did not match", wrong.Html);
+        Assert.Equal(HttpStatusCode.OK, (await Sign(qa, page, "Approve", WebFixture.Password)).Status);
+
+        var effective = await PostForm(qa, page, $"{page}?handler=Effective", new() { ["EffectiveDate"] = "2026-12-17" });
+        var done = await effective.Content.ReadAsStringAsync();
+        Assert.Contains("Now Effective.", done);
+        Assert.Contains("<span class=\"badge s-effective\">Effective</span>", done);
+        Assert.Equal(3, Regex.Matches(done, "Matches current content").Count);
+
+        Assert.Contains("MadeEffective", await qa.GetStringAsync("/audit"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await author.GetAsync("/audit")).StatusCode);
+        Assert.Contains("Superseded", await author.GetStringAsync(product));
+    }
+
+    [Fact]
+    public async Task Anonymous_posts_are_sent_to_sign_in()
+    {
+        var client = web.NewClientNoRedirect();
+        var page = $"/versions/{web.VersionIds[36]}";
+        // the page shows no forms to anonymous users, so borrow a valid antiforgery pair from the login page
+        var resp = await PostForm(client, "/account/login", $"{page}?handler=Approve", new() { ["Password"] = "x", ["ExpectedHash"] = new string('0', 64) });
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        Assert.Contains("/account/login", resp.Headers.Location!.ToString());
     }
 }

@@ -32,12 +32,17 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
 sealed class FixtureSource(params int[] versions) : ISplSource
 {
+    // same documents under another setid, so each test can own a product
+    public Guid? SetId { get; init; }
+
     public Task<SplHistory> GetHistoryAsync(Guid setId, CancellationToken ct) =>
         Task.FromResult(new SplHistory("LISINOPRIL TABLET [ACTAVIS PHARMA, INC.]", versions,
             versions.ToDictionary(v => v, v => new DateOnly(2010, 1, 1).AddDays(v * 100))));
 
     public Task<string> GetVersionXmlAsync(Guid setId, int version, CancellationToken ct) =>
-        Task.FromResult(SplParserTests.Fixture(version));
+        Task.FromResult(SetId is { } id
+            ? SplParserTests.Fixture(version).Replace(SplParserTests.LisinoprilSetId.ToString(), id.ToString())
+            : SplParserTests.Fixture(version));
 }
 
 public class ImportIntegrationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixture>

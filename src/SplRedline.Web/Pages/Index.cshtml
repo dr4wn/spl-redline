@@ -2,17 +2,23 @@
 @model IndexModel
 @{
     ViewData["Title"] = "Products";
+    ViewData["Nav"] = "products";
 }
-<h1>Products</h1>
+<div class="page-head">
+    <h1>Products</h1>
+    <p class="subhead">SPL labels imported from DailyMed, with their Effective version.</p>
+</div>
 @if (Model.Products.Count == 0)
 {
     <p>No products imported yet. Run <code>spl-redline import &lt;setid&gt;</code>.</p>
 }
 else
 {
+    <div class="table-wrap" role="region" aria-labelledby="products-caption" tabindex="0">
     <table>
+        <caption id="products-caption" class="sr-only">Products</caption>
         <thead>
-            <tr><th scope="col">Product</th><th scope="col">Labeler</th><th scope="col">Effective version</th><th scope="col">Published</th><th scope="col">Versions</th></tr>
+            <tr><th scope="col">Product</th><th scope="col">Labeler</th><th scope="col">Effective</th><th scope="col">Published</th><th scope="col" class="num">Versions</th></tr>
         </thead>
         <tbody>
             @foreach (var p in Model.Products)
@@ -20,11 +26,12 @@ else
                 <tr>
                     <td><a href="/products/@p.SetId">@p.Title</a></td>
                     <td>@p.Labeler</td>
-                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">v@(p.EffectiveSplVersion)</a> }</td>
-                    <td>@p.EffectivePublishedDate?.ToString("yyyy-MM-dd")</td>
+                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">@Format.Version(p.EffectiveSplVersion, id)</a> }</td>
+                    <td class="date">@p.EffectivePublishedDate?.ToString("yyyy-MM-dd")</td>
                     <td class="num">@p.VersionCount</td>
                 </tr>
             }
         </tbody>
     </table>
+    </div>
 }

@@ -1,5 +1,9 @@
+@{
+    var theme = Format.Theme(Context.Request.Cookies[Format.ThemeCookie]);
+    var here = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="@(theme is null ? null : $"theme-{theme}")">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,12 +12,36 @@
 </head>
 <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="site">
-        <a href="/" class="brand">spl-redline</a>
-        <span class="tagline">SPL label versions and redlines, public DailyMed data</span>
+    <header class="appbar">
+        <div class="appbar-inner">
+            <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>spl-redline</a>
+            <nav class="appnav" aria-label="Main">
+                <a href="/" aria-current="@(ViewData["Nav"] as string == "products" ? "page" : null)">Products</a>
+                @if (User.IsInRole(Roles.Admin) || User.IsInRole(Roles.QAApprover))
+                {
+                    <a href="/audit" aria-current="@(ViewData["Nav"] as string == "audit" ? "page" : null)">Audit trail</a>
+                }
+            </nav>
+            <div class="user-nav"><partial name="_UserNav" /></div>
+        </div>
     </header>
     <main id="main">
         @RenderBody()
     </main>
+    <footer class="appfooter">
+        <div class="appfooter-inner">
+            <p>Label text from <a href="https://dailymed.nlm.nih.gov/dailymed/">DailyMed</a>, U.S. National Library of Medicine.
+                Electronic signatures are modeled on 21 CFR Part 11; this is a portfolio project, not a validated or compliant system.</p>
+            <form method="post" asp-page="/Theme" class="theme-switch">
+                <input type="hidden" name="returnUrl" value="@here">
+                <span id="theme-label">Theme</span>
+                <div role="group" aria-labelledby="theme-label">
+                    <button type="submit" name="theme" value="system" aria-pressed="@(theme is null ? "true" : "false")">System</button>
+                    <button type="submit" name="theme" value="light" aria-pressed="@(theme == "light" ? "true" : "false")">Light</button>
+                    <button type="submit" name="theme" value="dark" aria-pressed="@(theme == "dark" ? "true" : "false")">Dark</button>
+                </div>
+            </form>
+        </div>
+    </footer>
 </body>
 </html>

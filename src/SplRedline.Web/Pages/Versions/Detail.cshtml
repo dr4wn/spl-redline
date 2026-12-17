@@ -3,24 +3,175 @@
 @model VersionDetailModel
 @{
     var h = Model.Version.Header;
-    ViewData["Title"] = $"{h.ProductTitle} v{h.SplVersion}";
+    var w = Model.Workflow.Header;
+    var name = Format.Version(h.SplVersion, h.LabelVersionId);
+    var baseName = Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0);
+    ViewData["Title"] = $"{h.ProductTitle} {name}";
+    ViewData["Nav"] = "products";
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
-<p class="crumbs"><a href="/products/@h.SetId">@h.ProductTitle</a></p>
-<h1>SPL version @h.SplVersion <span class="status">@h.Status</span></h1>
-<dl class="meta">
-    <dt>Published</dt><dd>@h.PublishedDate?.ToString("yyyy-MM-dd")</dd>
-    <dt>Label revision</dt><dd>@h.EffectiveDate?.ToString("yyyy-MM-dd")</dd>
-    <dt>SHA-256</dt><dd><code class="hash">@h.ContentHash</code></dd>
-</dl>
+<div class="page-head">
+    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@h.ProductTitle</a></p>
+    <h1>@(h.SplVersion is int n ? $"SPL version {n}" : $"Label change {h.LabelVersionId}") <span class="@Format.StatusClass(h.Status)">@Format.Status(h.Status)</span></h1>
+    <dl class="facts">
+        @if (h.PublishedDate is { } published) { <div><dt>Published</dt><dd>@published.ToString("yyyy-MM-dd")</dd></div> }
+        @if (h.EffectiveDate is { } date) { <div><dt>@(h.SplVersion is null ? "Effective" : "Label revision")</dt><dd>@date.ToString("yyyy-MM-dd")</dd></div> }
+        <div><dt>Sections</dt><dd>@Model.Version.Sections.Count</dd></div>
+        <div><dt>SHA-256</dt><dd><code class="hash" title="@w.CurrentHash">@w.CurrentHash[..16]…</code></dd></div>
+    </dl>
+</div>
 
-<nav aria-labelledby="toc-heading" class="toc">
-    <h2 id="toc-heading">Contents</h2>
-    @{ Toc(null); }
-</nav>
+@if (Model.Done is not null) { <div class="callout ok" role="status"><p>@Model.Done</p></div> }
+@if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
+@if (!w.StoredHashMatches) { <div class="callout error" role="alert"><p>The stored content hash does not match the content. The text was changed outside the application.</p></div> }
 
-@{ Body(null, 0); }
+<div class="doc-layout">
+    <aside class="rail" aria-labelledby="cc-heading">
+        <h2 id="cc-heading">Change control</h2>
+        @if (Model.Diff is { } diff)
+        {
+            <div class="rail-section gist" id="gist">
+                <h3>What changed from @baseName</h3>
+                @if (diff.NoTextChange)
+                {
+                    <p class="note">No label text change yet.</p>
+                }
+                else
+                {
+                    <p class="note">@diff.Count(ChangeKind.Modified) modified · @diff.Count(ChangeKind.Added) added · @diff.Count(ChangeKind.Removed) removed, @diff.Count(ChangeKind.Unchanged) unchanged</p>
+                    <ol class="gist-list">
+                        @foreach (var c in Model.Changes)
+                        {
+                            var href = c.New is { } added ? $"#s{added.LabelSectionId}" : $"/compare?from={w.BasedOnVersionId}&to={h.LabelVersionId}";
+                            <li>
+                                <a href="@href">@c.Title</a>
+                                <span class="badges"><span class="badge k-@c.Kind.ToString().ToLowerInvariant()">@c.Kind</span>@if (c.IsHighRisk) { <span class="badge risk">High risk</span> }@if (c.Doses is not null) { <span class="badge risk">Dose</span> }</span>
+                            </li>
+                        }
+                    </ol>
+                    @if (diff.RequiresReview) { <p class="note">Reviewer signature required: @string.Join("; ", diff.ReviewReasons)</p> }
+                }
+                <p><a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">Open redline</a></p>
+            </div>
+        }
+
+        @if (w.ChangeTitle is not null)
+        {
+            <div class="rail-section">
+                <h3>@w.ChangeTitle</h3>
+                <p class="note">@w.Justification</p>
+                <dl class="facts">
+                    <div><dt>Author</dt><dd>@w.CreatedByName</dd></div>
+                    <div><dt>Based on</dt><dd><a href="/versions/@w.BasedOnVersionId">@baseName</a> · <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">view redline</a></dd></div>
+                    <div><dt>Reviewer signature</dt><dd>@(h.Status == "Draft" ? "decided at submission" : w.RequiresReview ? "required" : "not required")</dd></div>
+                </dl>
+            </div>
+        }
+
+        @if (Model.Workflow.Signatures.Count > 0)
+        {
+            <div class="rail-section">
+                <h3>Signatures</h3>
+                <ol class="sig-list">
+                    @foreach (var s in Model.Workflow.Signatures)
+                    {
+                        <li>
+                            <span class="meaning">@s.Meaning</span>
+                            <span>@s.UserDisplayName <span class="meta">@s.SignedUtc.ToString("yyyy-MM-dd HH:mm") UTC · <code title="@s.ContentHash">@s.ContentHash[..8]</code></span></span>
+                            @if (s.MatchesContent) { <span class="check ok">Matches current content</span> }
+                            else { <span class="check bad">Content changed after signing</span> }
+                        </li>
+                    }
+                </ol>
+            </div>
+        }
+
+        <div class="rail-section">
+            <h3>History</h3>
+            <ol class="timeline">
+                @foreach (var t in Model.Workflow.Transitions)
+                {
+                    <li><time>@t.OccurredUtc.ToString("yyyy-MM-dd HH:mm") UTC</time>@($"{(t.FromStatus is null ? "" : $"{Format.Status(t.FromStatus)} → ")}{Format.Status(t.ToStatus)} by {t.UserName}{(t.Reason is null ? "" : $": {t.Reason}")}")</li>
+                }
+            </ol>
+        </div>
+
+        @if (!signedIn && w.ChangeTitle is not null && h.Status is "Draft" or "InReview" or "Approved")
+        {
+            <p class="note"><a href="/account/login?ReturnUrl=/versions/@h.LabelVersionId">Sign in</a> to act on this change.</p>
+        }
+        @if (signedIn)
+        {
+            @if (h.Status == "Draft" && Model.IsAuthor)
+            {
+                <p class="note">Edit sections, check the <a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">redline</a>, then sign to submit.</p>
+                await SignForm("Submit", "Authored", "Sign and submit for review");
+                await ReasonForm("Reject", "Withdraw draft", "Why withdraw it", "danger");
+            }
+            @if (h.Status == "InReview" && !Model.IsAuthor)
+            {
+                @if (Model.Can(Roles.Reviewer) && !Model.SignedThisRound) { await SignForm("Review", "Reviewed", "Sign review"); }
+                @if (Model.Can(Roles.QAApprover)) { await SignForm("Approve", "Approved", "Sign approval"); }
+                @if (Model.Can(Roles.Reviewer) || Model.Can(Roles.QAApprover))
+                {
+                    await ReasonForm("SendBack", "Send back to author", "What needs to change", "secondary");
+                    await ReasonForm("Reject", "Reject change", "Why reject it", "danger");
+                }
+            }
+            @if (h.Status == "Approved" && Model.Can(Roles.QAApprover))
+            {
+                <form method="post" asp-page-handler="Effective" class="action">
+                    <h3>Make Effective</h3>
+                    <div class="field">
+                        <label for="EffectiveDate">Effective date</label>
+                        <input type="date" id="EffectiveDate" name="EffectiveDate" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")">
+                    </div>
+                    <button type="submit" class="block">Make Effective, supersede @baseName</button>
+                </form>
+                @if (!Model.IsAuthor) { await ReasonForm("Reject", "Reject change", "Why reject it", "danger"); }
+            }
+        }
+    </aside>
+
+    <article class="doc" aria-labelledby="doc-heading">
+        <h2 id="doc-heading" class="sr-only">Label text</h2>
+        <details class="disclosure toc">
+            <summary>Contents, @Model.Version.Sections.Count sections</summary>
+            <nav aria-label="Label contents">@{ Toc(null); }</nav>
+        </details>
+        @{ Body(null, 0); }
+    </article>
+</div>
 
 @functions {
+    async Task SignForm(string handler, string meaning, string button)
+    {
+        var id = $"pw-{handler}";
+        <form method="post" asp-page-handler="@handler" class="action">
+            <h3>@button</h3>
+            <p class="signing-as">Signing as <strong>@User.FindFirstValue(RoleClaimsFactory.DisplayNameClaim)</strong> with meaning
+                <strong>@meaning</strong> for content <code class="hash">@Model.Workflow.Header.CurrentHash</code></p>
+            <input type="hidden" name="ExpectedHash" value="@Model.Workflow.Header.CurrentHash">
+            <div class="field">
+                <label for="@id">Password</label>
+                <input type="password" id="@id" name="Password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="sign block">@button</button>
+        </form>
+    }
+
+    async Task ReasonForm(string handler, string button, string label, string style)
+    {
+        var id = $"reason-{handler}";
+        <form method="post" asp-page-handler="@handler" class="action">
+            <div class="field">
+                <label for="@id">@label</label>
+                <textarea id="@id" name="Reason" rows="2" maxlength="1000" required></textarea>
+            </div>
+            <button type="submit" class="@style block">@button</button>
+        </form>
+    }
+
     void Toc(int? parentId)
     {
         var children = Model.Children[parentId].ToList();
@@ -28,22 +179,41 @@
         <ul>
             @foreach (var s in children)
             {
-                <li><a href="#s@(s.LabelSectionId)">@DisplayTitle(s)</a>@{ Toc(s.LabelSectionId); }</li>
+                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@DisplayTitle(s)@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
             }
         </ul>
     }
 
     void Body(int? parentId, int depth)
     {
+        var editable = Model.Version.Header.Status == "Draft" && Model.IsAuthor;
         foreach (var s in Model.Children[parentId])
         {
             var level = Math.Min(2 + depth, 6);
-            <section id="s@(s.LabelSectionId)" class="label-section">
-                @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (s.IsHighRisk) { <span class="badge">High risk</span> }@Html.Raw($"</h{level}>")
+            var change = Model.ChangedById.GetValueOrDefault(s.LabelSectionId);
+            <section id="s@(s.LabelSectionId)" class="label-section@(change is null ? "" : " changed")">
+                <div class="section-head l@(level)">
+                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
+                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a> }
+                </div>
+                @if (change is not null) { ChangeNav(s.LabelSectionId); }
                 <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
                 @{ Body(s.LabelSectionId, depth + 1); }
             </section>
         }
+    }
+
+    // click-through between changed sections, in reading order
+    void ChangeNav(int sectionId)
+    {
+        var order = Model.ChangedInOrder;
+        var i = order.ToList().IndexOf(sectionId);
+        <nav class="change-nav" aria-label="Change @(i + 1) of @order.Count">
+            <span class="note">Change @(i + 1) of @order.Count</span>
+            @if (i > 0) { <a href="#s@(order[i - 1])">Previous change</a> }
+            @if (i < order.Count - 1) { <a href="#s@(order[i + 1])">Next change</a> }
+            <a href="#gist">Summary</a>
+        </nav>
     }
 
     static string DisplayTitle(StoredSection s) => s.Title.Length > 0 ? s.Title : s.LoincDisplayName;
