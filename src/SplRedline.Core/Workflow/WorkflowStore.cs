@@ -9,7 +9,7 @@ namespace SplRedline.Core.Workflow;
 
 public sealed record WorkflowHeader(int LabelVersionId, string Status, string CreatedBy, string CreatedByName,
     int? BasedOnVersionId, int? BasedOnSplVersion, bool RequiresReview, string CurrentHash, bool StoredHashMatches,
-    string? ChangeTitle, string? Justification);
+    string? ChangeTitle, string? Justification, bool IsSynthetic);
 
 public sealed record SignatureRow(long SignatureId, string UserId, string UserDisplayName, string Meaning,
     string ContentHash, DateTime SignedUtc, bool MatchesContent);
@@ -19,7 +19,7 @@ public sealed record TransitionRow(string? FromStatus, string ToStatus, string U
 public sealed record WorkflowInfo(WorkflowHeader Header, IReadOnlyList<SignatureRow> Signatures, IReadOnlyList<TransitionRow> Transitions);
 
 public sealed record AuditRow(long AuditEventId, DateTime OccurredUtc, string UserId, string UserName,
-    string EntityType, int EntityId, string Action, string? Detail);
+    string EntityType, int EntityId, string Action, string? Detail, bool IsSynthetic);
 
 // rule failures from procs (THROW 504xx) carry their HTTP status, 403 404 409 422
 public sealed class WorkflowException(int status, string message) : Exception(message)
@@ -119,7 +119,30 @@ public sealed class WorkflowStore(string connectionString)
 
     Task Exec(string proc, object args, CancellationToken ct) => Run(db => db.ExecuteAsync(Proc(proc, args, ct)));
 
+    const int DeadlockVictim = 1205, MaxRetries = 3;
+    int _deadlockRetries;
+
+    // deadlock victims retried by this store since it was created; the simulator reports it
+    public int DeadlockRetries => _deadlockRetries;
+
     async Task<T> Run<T>(Func<SqlConnection, Task<T>> action)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await RunOnce(action);
+            }
+            // each proc is one XACT_ABORT transaction, so a victim committed nothing and the call can run again
+            catch (SqlException ex) when (ex.Number == DeadlockVictim && attempt < MaxRetries)
+            {
+                Interlocked.Increment(ref _deadlockRetries);
+                await Task.Delay(Random.Shared.Next(10, 60) * (attempt + 1));
+            }
+        }
+    }
+
+    async Task<T> RunOnce<T>(Func<SqlConnection, Task<T>> action)
     {
         await using var db = new SqlConnection(connectionString);
         try

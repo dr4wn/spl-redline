@@ -56,7 +56,7 @@
                 <tr class="@(u.IsActive ? null : "inactive")">
                     <th scope="row" class="who-cell">
                         <span class="avatar sm" aria-hidden="true">@Format.Initials(u.DisplayName)</span>
-                        <span>@u.DisplayName@if (self) { <span class="note"> (you)</span> }<br><span class="note">@u.UserName</span></span>
+                        <span>@u.DisplayName@if (self) { <span class="note"> (you)</span> }@if (u.IsSynthetic) { <text> </text><span class="badge synthetic">Synthetic</span> }<br><span class="note">@u.UserName</span></span>
                     </th>
                     <td>
                         <div class="role-toggles">

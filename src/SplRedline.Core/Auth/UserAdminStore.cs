@@ -6,7 +6,7 @@ using SplRedline.Core.Workflow;
 namespace SplRedline.Core.Auth;
 
 public sealed record UserRow(string UserId, string UserName, string DisplayName, bool IsActive, DateTimeOffset? LockoutEnd,
-    DateTime CreatedUtc, string Roles)
+    DateTime CreatedUtc, string Roles, bool IsSynthetic)
 {
     public IReadOnlyList<string> RoleList => Roles.Length == 0 ? [] : Roles.Split(',');
     public bool IsLockedOut(DateTimeOffset now) => LockoutEnd > now;

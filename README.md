@@ -7,8 +7,9 @@ Testcontainers and Playwright, deployed to IIS.
 
 | | |
 |---|---|
-| ![Version history of a lisinopril label](docs/screenshots/product-history.png) | ![Draft change with its summary of changed sections](docs/screenshots/change-gist.png) |
-| ![Redline of a draft against the Effective label](docs/screenshots/redline.png) | ![User administration in dark mode](docs/screenshots/users-dark.png) |
+| ![Product list with 21 labels and their synthetic change counts](docs/screenshots/products.png) | ![Version history of the Keytruda label](docs/screenshots/product-history.png) |
+| ![Simulated change, marked synthetic](docs/screenshots/synthetic-change.png) | ![Redline between two simulated changes](docs/screenshots/redline.png) |
+| ![Audit trail with synthetic users marked](docs/screenshots/audit-trail.png) | ![User administration in dark mode](docs/screenshots/users-dark.png) |
 
 ## Run locally (macOS, Apple Silicon)
 
@@ -70,7 +71,35 @@ Electronic signatures are modeled on 21 CFR Part 11; this is a portfolio project
   are audited under the admin who made them, and an admin cannot remove their own Admin role or deactivate themselves
 - a role change or deactivation rotates the user's security stamp, so open sessions pick it up within a minute
 
-Not built: review comments, adding or removing sections in a draft, forced password change at first sign-in.
+Not built: threaded review comments (send-back and reject reasons are the notes), adding or removing sections in a draft, forced password change at first sign-in.
+
+## More data and a simulated review team
+
+`reference/datasets.json` lists 21 public DailyMed labels in five sets (cardiovascular, diabetes, anti-infectives,
+neuroscience, oncology-immunology), picked for long version histories; Keytruda has 105 versions, Humira 69. It ships
+next to the CLI.
+
+```sh
+dotnet run --project src/SplRedline.Cli -- import-dataset all          # every archived version, about 5 minutes
+dotnet run --project src/SplRedline.Cli -- simulate all --seed 7 --cycles 6
+```
+
+`simulate` creates 4 authors, 10 reviewers and 3 QA approvers (`sim-*`) and runs change cycles on every product in
+parallel: edit, submit, review, send back with notes, reject, approve, make Effective. It also tries actions the rules
+forbid (an author signing their own review, a reviewer approving) and fails if any of them succeeds. Every action goes
+through the same procs as the web app; only the password ceremony is skipped. The same seed gives the same decisions.
+
+Synthetic data is marked in the product: `AppUser.IsSynthetic` on the users, a Synthetic badge on their versions,
+audit rows and accounts, a notice on each simulated change, and inserted text that reads "Synthetic edit by the
+spl-redline simulator, not FDA labeling text". A simulated change that reaches Effective becomes the product's current
+label; the real DailyMed versions stay in its history as Superseded. Use a separate database if that matters.
+
+On the Mac dev box (SQL Server amd64 under Rosetta, so slow): 21 products and 720 real versions (up to 210 sections each), 120
+changes and 998 workflow actions in 10 s, 42 forbidden actions refused, none allowed. Running it found a deadlock in
+`usp_Draft_Create`: two drafts copying sections at once each scanned the other's uncommitted rows. Migration 0009 adds
+the missing indexes and forces seeks for that copy; `WorkflowStore` also retries a deadlock victim up to three times,
+safe because each proc is one transaction. The indexes took the 697 KB Keytruda label page from 170 to 52 ms and its
+redline from 300 to 53 ms.
 
 ## Tests
 

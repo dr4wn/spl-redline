@@ -186,8 +186,12 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Audit trail");
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Dark" }).ClickAsync();
+        // one icon button, and it always offers the theme not in effect
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to light theme" })).ToBeHiddenAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Switch to dark theme" }).ClickAsync();
         await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to dark theme" })).ToBeHiddenAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to light theme" })).ToBeVisibleAsync();
         Assert.Equal("rgb(11, 17, 32)", await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor"));
 
         var signOut = page.GetByRole(AriaRole.Button, new() { Name = "Sign out" });

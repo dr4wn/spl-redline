@@ -18,6 +18,8 @@
     </p>
 </div>
 
+@if (c.From.IsSynthetic || c.To.IsSynthetic) { <partial name="_SyntheticNotice" /> }
+
 <dl class="stats" aria-label="Change summary">
     <div><dt>Modified</dt><dd>@d.Count(ChangeKind.Modified)</dd></div>
     <div><dt>Added</dt><dd>@d.Count(ChangeKind.Added)</dd></div>

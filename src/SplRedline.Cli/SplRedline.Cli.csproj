@@ -4,6 +4,10 @@
     <ProjectReference Include="..\SplRedline.Core\SplRedline.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\reference\datasets.json" Link="reference\datasets.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>spl-redline</AssemblyName>

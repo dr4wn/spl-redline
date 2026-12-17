@@ -18,6 +18,8 @@ public sealed class AppUser
     public DateTimeOffset? LockoutEnd { get; set; }
     public int AccessFailedCount { get; set; }
     public bool IsActive { get; set; } = true;
+    // simulator accounts; fixed at creation
+    public bool IsSynthetic { get; init; }
 }
 
 public static class Roles
@@ -40,7 +42,7 @@ public sealed class DapperUserStore(string connectionString) :
             await Exec("dbo.usp_User_Create", new
             {
                 user.UserId, user.UserName, user.NormalizedUserName, user.DisplayName,
-                user.PasswordHash, user.SecurityStamp, user.ConcurrencyStamp, user.LockoutEnabled,
+                user.PasswordHash, user.SecurityStamp, user.ConcurrencyStamp, user.LockoutEnabled, user.IsSynthetic,
             }, ct);
             return IdentityResult.Success;
         }

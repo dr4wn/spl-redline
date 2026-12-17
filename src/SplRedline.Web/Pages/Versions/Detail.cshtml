@@ -21,6 +21,7 @@
     </dl>
 </div>
 
+@if (h.IsSynthetic) { <partial name="_SyntheticNotice" /> }
 @if (Model.Done is not null) { <div class="callout ok" role="status"><p>@Model.Done</p></div> }
 @if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
 @if (!w.StoredHashMatches) { <div class="callout error" role="alert"><p>The stored content hash does not match the content. The text was changed outside the application.</p></div> }
