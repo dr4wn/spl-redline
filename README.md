@@ -31,7 +31,17 @@ dotnet run --project src/SplRedline.Web --launch-profile http   # http://localho
 
 Pages: product list, version history, rendered label (`/versions/{id}`), redline (`/compare?from=&to=`),
 sign-in, section editor for drafts, audit trail (`/audit`, Admin or QA Approver).
-API: `/api/v1/products`, `/api/v1/products/{setId}/versions`, `/api/v1/versions/{id}`, `/api/v1/diff?from=&to=`; OpenAPI at `/openapi/v1.json`.
+API (`/api/v1`, OpenAPI at `/openapi/v1.json`):
+
+| | |
+|---|---|
+| read, public | `GET /products`, `/products/{setId}`, `/products/{setId}/versions`, `/versions/{id}`, `/versions/{id}/workflow`, `/diff?from=&to=` |
+| session | `POST /session` `{userName, password}` sets the auth cookie, `DELETE /session` |
+| change control | `POST /products/{setId}/changes`, `PUT /versions/{id}/sections/{sectionId}`, `POST /versions/{id}/submit`, `/review`, `/approve` (each `{password, expectedHash}`), `/send-back`, `/reject` (`{reason}`), `/effective` |
+| audit | `GET /audit?before=&take=` (Admin or QA Approver) |
+
+Writes run through the same procs as the pages, so roles, separation of duties and content-hash checks are identical.
+Rule failures come back as problem details with 403, 404, 409 or 422; no sign-in gives 401, never a redirect.
 
 ## Change control
 

@@ -20,6 +20,7 @@ public sealed class WebFixture : IAsyncLifetime
     public static readonly string Password = $"Aa1-{Guid.NewGuid():N}";
     // separate product for change-control tests so read-only tests keep a fixed history
     public Guid WorkflowSetId { get; } = Guid.NewGuid();
+    public Guid ApiSetId { get; } = Guid.NewGuid();
 
     // fresh cookie jar per caller, so one test's sign-in never leaks into another
     public HttpClient NewClient() => _factory.CreateClient();
@@ -42,6 +43,7 @@ public sealed class WebFixture : IAsyncLifetime
         await _sql.InitializeAsync();
         await new LabelImporter(new FixtureSource(3, 20, 35, 36), _sql.AppCs).ImportAsync(SplParserTests.LisinoprilSetId, "test");
         await new LabelImporter(new FixtureSource(35) { SetId = WorkflowSetId }, _sql.AppCs).ImportAsync(WorkflowSetId, "test");
+        await new LabelImporter(new FixtureSource(35) { SetId = ApiSetId }, _sql.AppCs).ImportAsync(ApiSetId, "test");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:App", _sql.AppCs));
         Client = _factory.CreateClient();
 
