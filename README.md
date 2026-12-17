@@ -50,5 +50,14 @@ Electronic signatures are modeled on 21 CFR Part 11; this is a portfolio project
 
 ## Tests
 
-`dotnet test` runs parser tests and SQL Server integration tests (Testcontainers). With Colima, set
-`DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+`dotnet test` runs parser tests, SQL Server integration tests (Testcontainers) and browser tests (Playwright with
+axe-core: WCAG 2.1 AA scan, 320 px reflow, keyboard skip link, author path in Chromium). The first run downloads
+Chromium into the Playwright cache. With Colima, set `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and
+`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+
+## Decisions
+
+- [1. Stored procedures, app login has EXECUTE only](docs/adr/0001-stored-procedures-execute-only.md)
+- [2. ASP.NET Core Identity with custom Dapper stores](docs/adr/0002-identity-over-dapper-stores.md)
+- [3. Signatures bind to a content hash computed in SQL](docs/adr/0003-content-hash-in-sql.md)
+- [4. Server-rendered pages with no client script](docs/adr/0004-server-rendered-no-script.md)
