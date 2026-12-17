@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Data;
@@ -22,13 +23,28 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.Name = "splredline.auth";
     o.Cookie.HttpOnly = true;
     o.Cookie.SameSite = SameSiteMode.Strict;
-    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    // https only outside development; the local dev profile runs plain http
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
     o.SlidingExpiration = true;
 });
 // role or deactivation changes reach live sessions within a minute, not the default 30
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.AddAuthorization();
+builder.Services.AddAntiforgery(o =>
+{
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+
+// sign-in cookies and antiforgery tokens survive app pool recycles and redeploys only if the key ring does
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("spl-redline");
+if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+    if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi();
+}
+builder.Services.AddHealthChecks().AddCheck("sql", new SqlHealthCheck(appCs));
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 builder.Services.AddRazorPages();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -40,6 +56,7 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 // label HTML comes from outside, so no inline script or style is ever allowed
@@ -58,6 +75,8 @@ app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
 app.MapOpenApi();
 app.MapApi();
+// load balancer and deploy smoke test: status text only, no details
+app.MapHealthChecks("/health");
 
 app.Run();
 

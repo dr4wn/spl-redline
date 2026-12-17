@@ -55,6 +55,11 @@ axe-core: WCAG 2.1 AA scan, 320 px reflow, keyboard skip link, author path in Ch
 Chromium into the Playwright cache. With Colima, set `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and
 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 
+## Deploy
+
+IIS in-process hosting with Web Deploy; see [docs/deploy.md](docs/deploy.md). CI publishes the web app and the CLI as
+an artifact on every push. `/health` checks the database connection as the app login.
+
 ## Decisions
 
 - [1. Stored procedures, app login has EXECUTE only](docs/adr/0001-stored-procedures-execute-only.md)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,6 +15,7 @@ public sealed class WebFixture : IAsyncLifetime
 {
     readonly SqlServerFixture _sql = new();
     WebApplicationFactory<Program> _factory = null!;
+    public WebApplicationFactory<Program> Factory => _factory;
     public HttpClient Client { get; private set; } = null!;
     public static readonly string Password = $"Aa1-{Guid.NewGuid():N}";
     // separate product for change-control tests so read-only tests keep a fixed history
@@ -150,6 +152,29 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         var after = await (await PostForm(client, "/", "/account/logout", [])).Content.ReadAsStringAsync();
         Assert.DoesNotContain("Demo Reviewer", after);
         Assert.Contains("href=\"/account/login\"", after);
+    }
+
+    [Fact]
+    public async Task Health_check_reaches_sql_as_the_app_login()
+    {
+        var resp = await Client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("Healthy", await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Production_marks_cookies_secure_and_hides_errors()
+    {
+        await using var prod = web.Factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        var client = prod.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://labels.example"), AllowAutoRedirect = false });
+        var login = await client.GetAsync("/account/login");
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.All(login.Headers.GetValues("Set-Cookie"), c => Assert.Contains("secure", c, StringComparison.OrdinalIgnoreCase));
+        // hsts skips localhost by design, hence the example host
+        Assert.True(login.Headers.Contains("Strict-Transport-Security"));
+
+        var http = prod.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/versions/999999")).StatusCode);
     }
 
     [Fact]
