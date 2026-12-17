@@ -70,7 +70,7 @@ code, .hash { font-family: var(--font-mono); font-size: .8125rem; }
 .user-nav .roles { color: #CBD5E1; font-size: .8125rem; }
 .appbar .link-button { font: inherit; background: none; border: 1px solid rgba(255, 255, 255, .35); cursor: pointer; }
 
-main { max-width: 84rem; margin: 0 auto; padding: var(--space-5) var(--space-6) var(--space-7); }
+main { max-width: 84rem; margin: 0 auto; padding: var(--space-5) var(--space-6) var(--space-7); overflow-wrap: break-word; }
 
 /* page header */
 .crumbs { margin: 0 0 var(--space-2); font-size: .875rem; color: var(--muted); }
@@ -208,6 +208,8 @@ details.disclosure .disclosure-body { max-width: 36rem; padding: var(--space-2) 
 .edit-link { font-size: .875rem; font-weight: 600; margin-left: auto; min-height: 2.75rem; display: inline-flex; align-items: center; }
 .spl { font-family: var(--font-doc); font-size: 1.0625rem; line-height: 1.65; max-width: 46rem; }
 .spl p { margin: 0 0 .75em; }
+.spl .table-scroll { overflow-x: auto; margin: var(--space-4) 0; }
+.spl .table-scroll > table { margin: 0; }
 .spl table { font-family: var(--font-ui); font-size: .875rem; margin: var(--space-4) 0; }
 .spl td, .spl th { vertical-align: top; border-bottom-color: var(--hairline); }
 .spl .media { color: var(--muted); font-family: var(--font-ui); font-size: .875rem; }

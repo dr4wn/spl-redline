@@ -113,7 +113,15 @@ public class LabelDiffTests
             $"<linkHtml href=\"javascript:alert(1)\">here</linkHtml></paragraph>" +
             $"<table {ns}><tbody><tr><td colspan=\"2\" onclick=\"x\">a</td></tr></tbody></table>");
 
-        Assert.Equal("<p>Take &lt;script&gt; <strong>10 mg</strong>here</p><table><tbody><tr><td colspan=\"2\">a</td></tr></tbody></table>", html);
+        Assert.Equal("<p>Take &lt;script&gt; <strong>10 mg</strong>here</p>" +
+            "<div class=\"table-scroll\" role=\"region\" tabindex=\"0\" aria-label=\"Table\"><table><tbody><tr><td colspan=\"2\">a</td></tr></tbody></table></div>", html);
+    }
+
+    [Fact]
+    public void Html_renderer_names_the_table_scroll_region_after_its_encoded_caption()
+    {
+        var html = SplHtml.Render("<table xmlns=\"urn:hl7-org:v3\"><caption>Table 1: \"Dose\" &lt;mg&gt;</caption><tbody><tr><td>a</td></tr></tbody></table>");
+        Assert.StartsWith("<div class=\"table-scroll\" role=\"region\" tabindex=\"0\" aria-label=\"Table 1: &quot;Dose&quot; &lt;mg&gt;\"><table><caption>", html);
     }
 
     [Fact]

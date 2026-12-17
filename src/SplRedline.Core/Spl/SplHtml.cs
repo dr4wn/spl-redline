@@ -48,6 +48,14 @@ public static class SplHtml
         };
         if (tag is null) { RenderChildren(e, sb); return; }
 
+        // wide label tables scroll in their own focusable box so the page still reflows at 320px (wcag 1.4.10)
+        if (tag == "table")
+        {
+            var caption = e.Element(V + "caption")?.Value.Trim();
+            var label = string.IsNullOrEmpty(caption) ? "Table" : caption.Length > 80 ? caption[..80] : caption;
+            sb.Append("<div class=\"table-scroll\" role=\"region\" tabindex=\"0\" aria-label=\"").Append(WebUtility.HtmlEncode(label)).Append("\">");
+        }
+
         sb.Append('<').Append(tag);
         if (tag is "td" or "th")
             foreach (var span in new[] { "colspan", "rowspan" })
@@ -56,6 +64,7 @@ public static class SplHtml
         sb.Append('>');
         RenderChildren(e, sb);
         sb.Append("</").Append(tag).Append('>');
+        if (tag == "table") sb.Append("</div>");
     }
 
     static string? StyleTag(string? styleCode) => styleCode?.ToLowerInvariant() switch
