@@ -107,3 +107,8 @@ its history.
 On an Apple Silicon Mac (SQL Server under Rosetta): 998 workflow actions in 10 s, 42 forbidden actions refused, none
 allowed. The run exposed a deadlock in draft creation, fixed with indexes in migration 0009, which also cut the
 largest label page from 170 ms to 52 ms.
+
+
+
+## License
+MIT
