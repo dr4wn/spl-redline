@@ -1,0 +1,24 @@
+@page "/versions/{id:int}/sections/{sectionId:int}/edit"
+@model EditSectionModel
+@{
+    var title = Model.Section.Title.Length > 0 ? Model.Section.Title : Model.Section.LoincDisplayName;
+    ViewData["Title"] = $"Edit {title}";
+}
+<p class="crumbs"><a href="/versions/@Model.Header.LabelVersionId#s@(Model.Section.LabelSectionId)">@Model.Header.ProductTitle, label change @Model.Header.LabelVersionId</a></p>
+<h1>Edit: @title</h1>
+
+@if (Model.Error is not null) { <p class="notice strong" role="alert" id="edit-error">@Model.Error</p> }
+
+<form method="post" class="stack wide">
+    <input type="hidden" asp-for="ExpectedHash">
+    <div>
+        <label for="ContentXml">SPL XML for this section</label>
+        <p class="note" id="xml-help">Allowed: paragraph, content, list, item, table and its parts, br, sup, sub, linkHtml, renderMultiMedia, footnote.
+            Saving re-derives the text and the content hash.</p>
+        <textarea id="ContentXml" name="ContentXml" rows="24" spellcheck="false" class="code"
+            aria-describedby="xml-help@(Model.Error is null ? "" : " edit-error")">
+@* browsers drop one newline after the opening tag; this one, so stored xml keeps its own *@
+@Model.ContentXml</textarea>
+    </div>
+    <button type="submit">Save section</button>
+</form>

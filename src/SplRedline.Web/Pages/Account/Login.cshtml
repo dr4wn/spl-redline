@@ -1,0 +1,25 @@
+@page "/account/login"
+@model SplRedline.Web.Pages.Account.LoginModel
+@{ ViewData["Title"] = "Sign in"; }
+
+<h1>Sign in</h1>
+
+@if (Model.Failed)
+{
+    <p class="notice strong" role="alert" id="login-error">Sign-in failed. After 5 failed attempts an account is locked for 15 minutes.</p>
+}
+
+<form method="post" class="stack" aria-describedby="@(Model.Failed ? "login-error" : null)">
+    <input type="hidden" asp-for="ReturnUrl">
+    <div>
+        <label asp-for="UserName"></label>
+        <input asp-for="UserName" autocomplete="username" autofocus>
+        <span asp-validation-for="UserName"></span>
+    </div>
+    <div>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" autocomplete="current-password">
+        <span asp-validation-for="Password"></span>
+    </div>
+    <button type="submit">Sign in</button>
+</form>

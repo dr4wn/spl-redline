@@ -2,13 +2,21 @@
 using Dapper;
 using SplRedline.Core.Database;
 using SplRedline.Core.Import;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using SplRedline.Core.Auth;
 
 const string usage = """
     usage:
       spl-redline migrate                 needs SPLREDLINE_ADMIN_CS, optional SPLREDLINE_APP_LOGIN + SPLREDLINE_APP_PASSWORD
       spl-redline import <setid>          needs SPLREDLINE_APP_CS
       spl-redline versions <setid>        needs SPLREDLINE_APP_CS
+      spl-redline user add <name> <display name> [role ...]
+                                          password from stdin, needs SPLREDLINE_APP_CS
+      spl-redline user grant <name> <role>
+      spl-redline user revoke <name> <role>
+    roles: Author, Reviewer, QAApprover, Admin
     """;
 
 static string Env(string name) =>
@@ -47,6 +55,9 @@ try
             return 0;
         }
 
+        case "user" when args.Length >= 3:
+            return await UserCommand(args[1..]);
+
         default:
             Console.Error.WriteLine(usage);
             return 2;
@@ -56,4 +67,58 @@ catch (Exception ex) when (ex is InvalidOperationException or ArgumentException 
 {
     Console.Error.WriteLine($"error: {ex.Message}");
     return 1;
+}
+
+static async Task<int> UserCommand(string[] a)
+{
+    var s = new ServiceCollection();
+    s.AddLogging();
+    s.AddSplRedlineIdentity(Env("SPLREDLINE_APP_CS"));
+    await using var sp = s.BuildServiceProvider();
+    await using var scope = sp.CreateAsyncScope();
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+
+    IdentityResult result;
+    switch (a[0])
+    {
+        case "add" when a.Length >= 3:
+        {
+            // check roles first so a typo does not leave a user with no roles
+            if (a[3..].FirstOrDefault(r => !Roles.All.Contains(r)) is { } bad)
+                throw new ArgumentException($"Unknown role {bad}.");
+            var user = new AppUser { UserName = a[1], DisplayName = a[2] };
+            result = await users.CreateAsync(user, ReadPassword());
+            foreach (var role in a[3..])
+                if (result.Succeeded)
+                    result = await users.AddToRoleAsync(user, role);
+            break;
+        }
+        case "grant" or "revoke" when a.Length == 3:
+        {
+            var user = await users.FindByNameAsync(a[1]) ?? throw new ArgumentException($"No active user {a[1]}.");
+            result = a[0] == "grant" ? await users.AddToRoleAsync(user, a[2]) : await users.RemoveFromRoleAsync(user, a[2]);
+            break;
+        }
+        default:
+            throw new ArgumentException("Unknown user command.");
+    }
+
+    if (!result.Succeeded)
+        throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    Console.WriteLine("ok");
+    return 0;
+}
+
+// piped input for scripts, no echo at a terminal
+static string ReadPassword()
+{
+    if (Console.IsInputRedirected)
+        return Console.ReadLine() ?? "";
+    Console.Error.Write("password: ");
+    var pw = new System.Text.StringBuilder();
+    for (var k = Console.ReadKey(intercept: true); k.Key != ConsoleKey.Enter; k = Console.ReadKey(intercept: true))
+        if (k.Key == ConsoleKey.Backspace) { if (pw.Length > 0) pw.Length--; }
+        else if (!char.IsControl(k.KeyChar)) pw.Append(k.KeyChar);
+    Console.Error.WriteLine();
+    return pw.ToString();
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace SplRedline.Core.Spl;
@@ -38,6 +39,32 @@ public static partial class SplParser
 
     static readonly HashSet<string> BlockElements =
         ["paragraph", "item", "tr", "caption", "br", "list", "table", "thead", "tbody", "tfoot"];
+
+    // elements an edited section body may contain; anything else is likely a typo
+    static readonly HashSet<string> TextElements =
+        ["br", "caption", "col", "colgroup", "content", "footnote", "footnoteRef", "item", "linkHtml", "list",
+         "paragraph", "renderMultiMedia", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr"];
+
+    public const int MaxFragmentLength = 1_000_000;
+
+    // validates an edited section body and derives xml and text exactly as import does, so unchanged input keeps its hash
+    public static (string ContentXml, string ContentText) ParseFragment(string xml)
+    {
+        if (xml.Length > MaxFragmentLength)
+            throw new FormatException($"Section text is over {MaxFragmentLength:N0} characters.");
+        XElement root;
+        try
+        {
+            root = XElement.Parse($"<text xmlns=\"{V.NamespaceName}\">{xml}</text>", LoadOptions.PreserveWhitespace);
+        }
+        catch (XmlException ex)
+        {
+            throw new FormatException($"Not well-formed SPL XML: {ex.Message}", ex);
+        }
+        if (root.Descendants().FirstOrDefault(e => e.Name.Namespace != V || !TextElements.Contains(e.Name.LocalName)) is { } bad)
+            throw new FormatException($"<{bad.Name.LocalName}> is not allowed in section text.");
+        return (string.Concat(root.Nodes().Select(n => n.ToString(SaveOptions.DisableFormatting))), BlockText(root));
+    }
 
     public static SplDocument Parse(string xml)
     {

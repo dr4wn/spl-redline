@@ -20,7 +20,7 @@ else
                 <tr>
                     <td><a href="/products/@p.SetId">@p.Title</a></td>
                     <td>@p.Labeler</td>
-                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">v@(p.EffectiveSplVersion)</a> }</td>
+                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">@Format.Version(p.EffectiveSplVersion, id)</a> }</td>
                     <td>@p.EffectivePublishedDate?.ToString("yyyy-MM-dd")</td>
                     <td class="num">@p.VersionCount</td>
                 </tr>

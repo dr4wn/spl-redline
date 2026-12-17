@@ -5,11 +5,32 @@
     var versions = Model.Versions;
 }
 <h1>@Model.Product.Title</h1>
+@if (Model.Error is not null) { <p class="notice strong" role="alert">@Model.Error</p> }
 <dl class="meta">
     <dt>Labeler</dt><dd>@Model.Product.Labeler</dd>
     <dt>Set ID</dt><dd><code>@Model.Product.SetId</code></dd>
     <dt>NDCs</dt><dd>@string.Join(", ", Model.Product.Ndcs.Select(n => n.Code))</dd>
 </dl>
+
+@if (Model.OpenChange is { } open)
+{
+    <p class="notice">Open change: <a href="/versions/@open.LabelVersionId">@Format.Version(open.SplVersion, open.LabelVersionId)</a> (@open.Status)</p>
+}
+else if (Model.HasEffective && User.IsInRole(Roles.Author))
+{
+    <form method="post" asp-page-handler="Start" class="stack action">
+        <h2>Start a label change</h2>
+        <div>
+            <label for="ChangeTitle">Change title</label>
+            <input id="ChangeTitle" name="ChangeTitle" maxlength="200" required value="@Model.ChangeTitle">
+        </div>
+        <div>
+            <label for="Justification">Justification</label>
+            <textarea id="Justification" name="Justification" rows="3" maxlength="4000" required>@Model.Justification</textarea>
+        </div>
+        <button type="submit">Create draft from the Effective label</button>
+    </form>
+}
 
 @if (versions.Count > 1)
 {
@@ -49,7 +70,7 @@
             var v = versions[i];
             var previous = i + 1 < versions.Count ? versions[i + 1] : null;
             <tr>
-                <td><a href="/versions/@v.LabelVersionId">v@(v.SplVersion)</a></td>
+                <td><a href="/versions/@v.LabelVersionId">@Format.Version(v.SplVersion, v.LabelVersionId)</a></td>
                 <td>@v.Status</td>
                 <td>@v.PublishedDate?.ToString("yyyy-MM-dd")</td>
                 <td>@v.EffectiveDate?.ToString("yyyy-MM-dd")</td>
@@ -58,7 +79,7 @@
                 <td>
                     @if (previous is not null)
                     {
-                        <a href="/compare?from=@previous.LabelVersionId&to=@v.LabelVersionId">vs v@(previous.SplVersion)</a>
+                        <a href="/compare?from=@previous.LabelVersionId&to=@v.LabelVersionId">vs @Format.Version(previous.SplVersion, previous.LabelVersionId)</a>
                         @if (previous.ContentHash == v.ContentHash) { <span class="note">(identical content)</span> }
                     }
                 </td>
@@ -70,5 +91,5 @@
 
 @functions {
     static string Label(VersionSummary v) =>
-        $"v{v.SplVersion} · {v.Status} · {v.PublishedDate:yyyy-MM-dd}";
+        $"{Format.Version(v.SplVersion, v.LabelVersionId)} · {v.Status} · {v.PublishedDate:yyyy-MM-dd}";
 }

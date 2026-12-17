@@ -1,0 +1,5 @@
+@page "/account/denied"
+@{ ViewData["Title"] = "Not permitted"; Response.StatusCode = 403; }
+
+<h1>Not permitted</h1>
+<p>Your account does not hold the role this page needs.</p>

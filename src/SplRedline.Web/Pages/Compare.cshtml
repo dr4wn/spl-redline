@@ -4,14 +4,14 @@
 @{
     var c = Model.Comparison;
     var d = c.Diff;
-    ViewData["Title"] = $"v{c.From.SplVersion} → v{c.To.SplVersion}";
+    ViewData["Title"] = $"{Format.Version(c.From.SplVersion, c.From.LabelVersionId)} → {Format.Version(c.To.SplVersion, c.To.LabelVersionId)}";
 }
 <p class="crumbs"><a href="/products/@c.To.SetId">@c.To.ProductTitle</a></p>
 <h1>
-    <a href="/versions/@c.From.LabelVersionId">v@(c.From.SplVersion)</a> → <a href="/versions/@c.To.LabelVersionId">v@(c.To.SplVersion)</a>
+    <a href="/versions/@c.From.LabelVersionId">@Format.Version(c.From.SplVersion, c.From.LabelVersionId)</a> → <a href="/versions/@c.To.LabelVersionId">@Format.Version(c.To.SplVersion, c.To.LabelVersionId)</a>
 </h1>
 <p class="subhead">
-    @c.From.Status, published @c.From.PublishedDate?.ToString("yyyy-MM-dd") → @c.To.Status, published @c.To.PublishedDate?.ToString("yyyy-MM-dd")
+    @Describe(c.From) → @Describe(c.To)
     · <a href="/compare?from=@c.To.LabelVersionId&to=@c.From.LabelVersionId">swap</a>
 </p>
 
@@ -96,6 +96,9 @@ else
 }
 
 @functions {
+    static string Describe(VersionHeader v) =>
+        v.PublishedDate is { } d ? $"{v.Status}, published {d:yyyy-MM-dd}" : v.Status;
+
     // built in code because Razor whitespace between tags shows up under pre-wrap
     static string Redline(IReadOnlyList<DiffToken> tokens) => string.Concat(tokens.Select(t => t.Kind switch
     {
