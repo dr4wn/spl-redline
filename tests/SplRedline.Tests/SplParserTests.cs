@@ -73,6 +73,18 @@ public class SplParserTests
         Assert.NotEqual(a, c);
     }
 
+    // line breaks that only format the source xml are spaces, not paragraph breaks
+    [Fact]
+    public void Inline_cross_references_stay_on_their_line()
+    {
+        var mi = SplParser.Parse(Fixture(36)).Sections.Single(s => s.Title.StartsWith("1.3 "));
+        Assert.Contains("[see Clinical Studies ( 14.3 )]", mi.ContentText);
+        Assert.DoesNotContain("(\n", mi.ContentText);
+
+        var (_, text) = SplParser.ParseFragment("<paragraph>see (\n<linkHtml href=\"#a\">14.3</linkHtml>\n)</paragraph><paragraph>next</paragraph>");
+        Assert.Equal("see ( 14.3 )\nnext", text);
+    }
+
     [Fact]
     public void Rejects_non_spl_xml() =>
         Assert.Throws<FormatException>(() => SplParser.Parse("<html/>"));

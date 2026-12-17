@@ -9,7 +9,7 @@ namespace SplRedline.Core.Workflow;
 
 public sealed record WorkflowHeader(int LabelVersionId, string Status, string CreatedBy, string CreatedByName,
     int? BasedOnVersionId, int? BasedOnSplVersion, bool RequiresReview, string CurrentHash, bool StoredHashMatches,
-    string? ChangeTitle, string? Justification);
+    string? ChangeTitle, string? Justification, bool IsSynthetic);
 
 public sealed record SignatureRow(long SignatureId, string UserId, string UserDisplayName, string Meaning,
     string ContentHash, DateTime SignedUtc, bool MatchesContent);
@@ -19,12 +19,15 @@ public sealed record TransitionRow(string? FromStatus, string ToStatus, string U
 public sealed record WorkflowInfo(WorkflowHeader Header, IReadOnlyList<SignatureRow> Signatures, IReadOnlyList<TransitionRow> Transitions);
 
 public sealed record AuditRow(long AuditEventId, DateTime OccurredUtc, string UserId, string UserName,
-    string EntityType, int EntityId, string Action, string? Detail);
+    string EntityType, int EntityId, string Action, string? Detail, bool IsSynthetic);
 
 // rule failures from procs (THROW 504xx) carry their HTTP status, 403 404 409 422
 public sealed class WorkflowException(int status, string message) : Exception(message)
 {
     public int Status { get; } = status;
+
+    public static bool IsRule(SqlException ex) => ex.Number is 50403 or 50404 or 50409 or 50422;
+    public static WorkflowException FromRule(SqlException ex) => new(ex.Number - 50000, ex.Message);
 }
 
 public sealed class WorkflowStore(string connectionString)
@@ -116,16 +119,39 @@ public sealed class WorkflowStore(string connectionString)
 
     Task Exec(string proc, object args, CancellationToken ct) => Run(db => db.ExecuteAsync(Proc(proc, args, ct)));
 
+    const int DeadlockVictim = 1205, MaxRetries = 3;
+    int _deadlockRetries;
+
+    // deadlock victims retried by this store since it was created; the simulator reports it
+    public int DeadlockRetries => _deadlockRetries;
+
     async Task<T> Run<T>(Func<SqlConnection, Task<T>> action)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await RunOnce(action);
+            }
+            // each proc is one XACT_ABORT transaction, so a victim committed nothing and the call can run again
+            catch (SqlException ex) when (ex.Number == DeadlockVictim && attempt < MaxRetries)
+            {
+                Interlocked.Increment(ref _deadlockRetries);
+                await Task.Delay(Random.Shared.Next(10, 60) * (attempt + 1));
+            }
+        }
+    }
+
+    async Task<T> RunOnce<T>(Func<SqlConnection, Task<T>> action)
     {
         await using var db = new SqlConnection(connectionString);
         try
         {
             return await action(db);
         }
-        catch (SqlException ex) when (ex.Number is 50403 or 50404 or 50409 or 50422)
+        catch (SqlException ex) when (WorkflowException.IsRule(ex))
         {
-            throw new WorkflowException(ex.Number - 50000, ex.Message);
+            throw WorkflowException.FromRule(ex);
         }
         // UX_LabelVersion_OneOpen lost a race with another draft
         catch (SqlException ex) when (ex.Number is 2601 or 2627)

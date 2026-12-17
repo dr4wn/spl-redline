@@ -16,7 +16,7 @@
     {
         <tr>
             <td class="date">@e.OccurredUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-            <td>@e.UserName</td>
+            <td>@e.UserName@if (e.IsSynthetic) { <text> </text><span class="badge synthetic">Synthetic</span> }</td>
             <td><span class="badge plain">@e.Action</span></td>
             <td>@if (e.EntityType == "LabelVersion") { <a href="/versions/@e.EntityId">version @e.EntityId</a> } else { @e.EntityType }</td>
             <td class="detail">@e.Detail</td>

@@ -87,6 +87,18 @@ public class LabelDiffTests
     }
 
     [Fact]
+    public void Untitled_section_is_named_by_its_loinc_name_in_review_reasons()
+    {
+        var d = LabelDiff.Compare(
+            [Section(1, "root/untitled", "", "Each tablet contains 10 mg.", highRisk: true)],
+            [Section(1, "root/untitled", "", "Each tablet contains 20 mg.", highRisk: true)]);
+
+        Assert.Equal("UNCLASSIFIED", d.Sections.Single().Title);
+        Assert.All(d.ReviewReasons, r => Assert.Contains("UNCLASSIFIED", r));
+        Assert.DoesNotContain(d.ReviewReasons, r => r.Contains(" in :"));
+    }
+
+    [Fact]
     public void Removed_sections_keep_their_old_position()
     {
         var d = LabelDiff.Compare(

@@ -5,20 +5,25 @@ using Microsoft.Data.SqlClient;
 namespace SplRedline.Core.Data;
 
 public sealed record ProductSummary(Guid SetId, string Title, string? Labeler,
-    int? EffectiveVersionId, int? EffectiveSplVersion, DateTime? EffectivePublishedDate, int VersionCount);
+    int? EffectiveVersionId, int? EffectiveSplVersion, DateTime? EffectivePublishedDate, int VersionCount,
+    bool EffectiveIsSynthetic, int SyntheticChanges);
 
 public sealed record Ndc(string Code, string ProprietaryName);
 
 public sealed record ProductDetail(Guid SetId, string Title, string? Labeler, IReadOnlyList<Ndc> Ndcs);
 
 public sealed record VersionSummary(int LabelVersionId, int? SplVersion, string Status,
-    DateTime? EffectiveDate, DateTime? PublishedDate, string ContentHash, int SectionCount);
+    DateTime? EffectiveDate, DateTime? PublishedDate, string ContentHash, int SectionCount, bool IsSynthetic);
 
 public sealed record VersionHeader(int LabelVersionId, Guid SetId, string ProductTitle, int? SplVersion, string Status,
-    DateTime? EffectiveDate, DateTime? PublishedDate, string ContentHash, bool RequiresReview);
+    DateTime? EffectiveDate, DateTime? PublishedDate, string ContentHash, bool RequiresReview, bool IsSynthetic);
 
 public sealed record StoredSection(int LabelSectionId, int? ParentSectionId, int Ordinal, string LoincCode, string LoincDisplayName,
-    string SectionKey, string Title, string ContentText, string ContentXml, bool IsHighRisk);
+    string SectionKey, string Title, string ContentText, string ContentXml, bool IsHighRisk)
+{
+    // spl allows untitled sections (package label, rx-only line); the loinc name stands in
+    public string DisplayTitle => Title.Length > 0 ? Title : LoincDisplayName.Length > 0 ? LoincDisplayName : "Untitled section";
+}
 
 public sealed record VersionDetail(VersionHeader Header, IReadOnlyList<StoredSection> Sections);
 

@@ -11,23 +11,30 @@ namespace SplRedline.Tests;
 
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    // ledger tables need SQL Server 2022, amd64 only, runs under Rosetta on Apple Silicon
-    readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+    // one container for the whole run, one database and app login per fixture: a container per class ran the VM out of memory.
+    // ledger tables need SQL Server 2022, amd64 only, runs under Rosetta on Apple Silicon. the testcontainers reaper removes it at exit
+    static readonly Lazy<Task<MsSqlContainer>> Shared = new(async () =>
+    {
+        var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await container.StartAsync();
+        return container;
+    });
 
     public string AdminCs { get; private set; } = "";
     public string AppCs { get; private set; } = "";
 
     public async Task InitializeAsync()
     {
-        await _container.StartAsync();
-        AdminCs = new SqlConnectionStringBuilder(_container.GetConnectionString()) { InitialCatalog = "splredline" }.ConnectionString;
-        const string appLogin = "splredline_app";
+        var container = await Shared.Value;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        AdminCs = new SqlConnectionStringBuilder(container.GetConnectionString()) { InitialCatalog = $"splredline_{suffix}" }.ConnectionString;
+        var appLogin = $"splredline_app_{suffix}";
         var appPassword = $"Aa1-{Guid.NewGuid():N}";
         Migrator.Run(AdminCs, appLogin, appPassword);
         AppCs = new SqlConnectionStringBuilder(AdminCs) { UserID = appLogin, Password = appPassword }.ConnectionString;
     }
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Task.CompletedTask;
 }
 
 sealed class FixtureSource(params int[] versions) : ISplSource

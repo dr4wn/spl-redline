@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Import;
 
@@ -118,6 +119,37 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
     }
 
     [Fact]
+    public async Task Product_filter_updates_as_you_type_and_works_without_script()
+    {
+        var page = await NewPage();
+        await page.GotoAsync("/");
+        var row = page.Locator($"tr:has(a[href='/products/{fx.SetId}'])");
+        var labeler = (await row.Locator("td").Nth(1).InnerTextAsync()).Trim();
+
+        await page.Locator("#q").FillAsync("no such product zz");
+        await Expect(row).ToBeHiddenAsync();
+        await Expect(page.Locator("#no-match")).ToBeVisibleAsync();
+        Assert.Contains("q=no", page.Url);
+
+        await page.Locator("#q").FillAsync(labeler.ToUpperInvariant());
+        await Expect(row).ToBeVisibleAsync();
+        await Expect(page.Locator("#no-match")).ToBeHiddenAsync();
+
+        await page.Locator("#q").FillAsync("");
+        await Expect(row).ToBeVisibleAsync();
+        Assert.DoesNotContain("q=", page.Url);
+        Assert.Equal(0, await page.Locator("form[role=search] button, form[role=search] a").CountAsync());
+
+        var noScript = await fx.Browser.NewContextAsync(new() { BaseURL = fx.BaseUrl, JavaScriptEnabled = false });
+        var plain = await noScript.NewPageAsync();
+        await plain.GotoAsync("/?q=no+such+product+zz");
+        await Expect(plain.Locator($"tr:has(a[href='/products/{fx.SetId}'])")).ToBeHiddenAsync();
+        await Expect(plain.Locator("#no-match")).ToBeVisibleAsync();
+        await noScript.CloseAsync();
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task First_tab_stop_is_a_visible_skip_link()
     {
         var page = await NewPage();
@@ -174,9 +206,9 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await AssertAccessible(page);
     }
 
-    // dark mode pinned by the footer switch, account menu opened from the keyboard, sign out from inside it
+    // dark mode pinned by the footer switch, account menu opened from the keyboard, user admin page, sign out from the menu
     [Fact]
-    public async Task Audit_trail_and_account_menu_pass_axe_in_dark_mode()
+    public async Task Audit_trail_account_menu_and_user_admin_pass_axe_in_dark_mode()
     {
         var admin = await fx.CreateUserAsync(Roles.Admin);
         var page = await NewPage();
@@ -186,8 +218,12 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Audit trail");
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Dark" }).ClickAsync();
+        // one icon button, and it always offers the theme not in effect
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to light theme" })).ToBeHiddenAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Switch to dark theme" }).ClickAsync();
         await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to dark theme" })).ToBeHiddenAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Switch to light theme" })).ToBeVisibleAsync();
         Assert.Equal("rgb(11, 17, 32)", await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor"));
 
         var signOut = page.GetByRole(AriaRole.Button, new() { Name = "Sign out" });
@@ -197,6 +233,12 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await Assertions.Expect(signOut).ToBeVisibleAsync();
         await AssertAccessible(page);
 
+        await page.GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Users");
+        await page.GetByText("Add a user").ClickAsync();
+        await AssertAccessible(page);
+
+        await page.Locator(".user-menu > summary").ClickAsync();
         await signOut.ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");

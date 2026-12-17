@@ -1,0 +1,34 @@
+{
+  "_comment": "public DailyMed SPL set ids, one innovator or long-history label per drug; import with: spl-redline import-dataset <name|all>",
+  "cardiovascular": [
+    { "drug": "lisinopril (Actavis)", "setId": "43e2c8d1-3704-4323-bcaf-f582572b81f7" },
+    { "drug": "Eliquis (apixaban)", "setId": "e9481622-7cc6-418a-acb6-c5450daae9b0" },
+    { "drug": "Xarelto (rivaroxaban)", "setId": "10db92f9-2300-4a80-836b-673e1ae91610" },
+    { "drug": "Entresto (sacubitril/valsartan)", "setId": "000dc81d-ab91-450c-8eae-8eb74e72296f" }
+  ],
+  "diabetes": [
+    { "drug": "Jardiance (empagliflozin)", "setId": "faf3dd6a-9cd0-39c2-0d2e-232cb3f67565" },
+    { "drug": "Januvia (sitagliptin)", "setId": "f85a48d0-0407-4c50-b0fa-7673a160bf01" },
+    { "drug": "Lantus (insulin glargine)", "setId": "d5e07a0c-7e14-4756-9152-9fea485d654a" },
+    { "drug": "Ozempic (semaglutide)", "setId": "adec4fd2-6858-4c99-91d4-531f5f2a2d79" }
+  ],
+  "anti-infectives": [
+    { "drug": "Zithromax (azithromycin)", "setId": "db52b91e-79f7-4cc1-9564-f2eee8e31c45" },
+    { "drug": "Augmentin (amoxicillin/clavulanate)", "setId": "174cc098-fe49-4f1a-87e2-601c7573f0db" },
+    { "drug": "Biktarvy (bictegravir/emtricitabine/TAF)", "setId": "664cb8f0-1f65-441b-b0d9-ba3d798be309" },
+    { "drug": "Valtrex (valacyclovir)", "setId": "f8e0d8f8-cb73-4206-a484-88f5c4fbd719" }
+  ],
+  "neuroscience": [
+    { "drug": "Lexapro (escitalopram)", "setId": "13bb8267-1cab-43e5-acae-55a4d957630a" },
+    { "drug": "Abilify (aripiprazole)", "setId": "c040bd1d-45b7-49f2-93ea-aed7220b30ac" },
+    { "drug": "Neurontin (gabapentin)", "setId": "97935fd9-1d4a-43b6-a5d9-de994591187b" },
+    { "drug": "Zoloft (sertraline)", "setId": "fda754f6-d0f3-4dce-a17a-927d64f912f7" }
+  ],
+  "oncology-immunology": [
+    { "drug": "Keytruda (pembrolizumab)", "setId": "9333c79b-d487-4538-a9f0-71b91a02b287" },
+    { "drug": "Opdivo (nivolumab)", "setId": "f570b9c4-6846-4de2-abfa-4d0a4ae4e394" },
+    { "drug": "Herceptin (trastuzumab)", "setId": "492dbdb2-077e-4064-bff3-372d6af0a7a2" },
+    { "drug": "Revlimid (lenalidomide)", "setId": "5fa97bf5-28a2-48f1-8955-f56012d296be" },
+    { "drug": "Humira (adalimumab)", "setId": "608d4f0d-b19f-46d3-749a-7159aa5f933d" }
+  ]
+}

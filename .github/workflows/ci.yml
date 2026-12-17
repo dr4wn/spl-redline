@@ -18,3 +18,28 @@ jobs:
       - run: pwsh tests/SplRedline.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
       # integration tests start SQL Server 2022 through Testcontainers, docker is preinstalled on the runner
       - run: dotnet test --configuration Release --no-build
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # framework-dependent output runs on IIS with the Hosting Bundle; the cli carries migrate and import
+      - run: dotnet publish src/SplRedline.Web --configuration Release --output out/web
+      - run: dotnet publish src/SplRedline.Cli --configuration Release --output out/cli
+      - run: cp -r deploy docs/deploy.md out/
+      - name: web.config targets in-process hosting
+        run: grep -q 'hostingModel="inprocess"' out/web/web.config
+      - name: cli ships the reference datasets
+        run: |
+          count=$(jq '[to_entries[] | select(.key | startswith("_") | not) | .value[].setId] | unique | length' out/cli/reference/datasets.json)
+          echo "$count unique set ids"
+          test "$count" -ge 20
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spl-redline-${{ github.sha }}
+          path: out/
+          retention-days: 30

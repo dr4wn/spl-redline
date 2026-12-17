@@ -6,12 +6,12 @@
     var w = Model.Workflow.Header;
     var name = Format.Version(h.SplVersion, h.LabelVersionId);
     var baseName = Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0);
-    ViewData["Title"] = $"{h.ProductTitle} {name}";
+    ViewData["Title"] = $"{Format.ProductName(h.ProductTitle)} {name}";
     ViewData["Nav"] = "products";
     var signedIn = User.Identity?.IsAuthenticated == true;
 }
 <div class="page-head">
-    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@h.ProductTitle</a></p>
+    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@Format.ProductName(h.ProductTitle)</a></p>
     <h1>@(h.SplVersion is int n ? $"SPL version {n}" : $"Label change {h.LabelVersionId}") <span class="@Format.StatusClass(h.Status)">@Format.Status(h.Status)</span></h1>
     <dl class="facts">
         @if (h.PublishedDate is { } published) { <div><dt>Published</dt><dd>@published.ToString("yyyy-MM-dd")</dd></div> }
@@ -21,6 +21,7 @@
     </dl>
 </div>
 
+@if (h.IsSynthetic) { <partial name="_SyntheticNotice" /> }
 @if (Model.Done is not null) { <div class="callout ok" role="status"><p>@Model.Done</p></div> }
 @if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
 @if (!w.StoredHashMatches) { <div class="callout error" role="alert"><p>The stored content hash does not match the content. The text was changed outside the application.</p></div> }
@@ -179,7 +180,7 @@
         <ul>
             @foreach (var s in children)
             {
-                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@DisplayTitle(s)@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
+                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@s.DisplayTitle@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
             }
         </ul>
     }
@@ -193,8 +194,8 @@
             var change = Model.ChangedById.GetValueOrDefault(s.LabelSectionId);
             <section id="s@(s.LabelSectionId)" class="label-section@(change is null ? "" : " changed")">
                 <div class="section-head l@(level)">
-                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
-                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a> }
+                    @Html.Raw($"<h{level}>")@s.DisplayTitle@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
+                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @s.DisplayTitle</span></a> }
                 </div>
                 @if (change is not null) { ChangeNav(s.LabelSectionId); }
                 <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
@@ -216,5 +217,4 @@
         </nav>
     }
 
-    static string DisplayTitle(StoredSection s) => s.Title.Length > 0 ? s.Title : s.LoincDisplayName;
 }

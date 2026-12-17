@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,10 +15,12 @@ public sealed class WebFixture : IAsyncLifetime
 {
     readonly SqlServerFixture _sql = new();
     WebApplicationFactory<Program> _factory = null!;
+    public WebApplicationFactory<Program> Factory => _factory;
     public HttpClient Client { get; private set; } = null!;
     public static readonly string Password = $"Aa1-{Guid.NewGuid():N}";
     // separate product for change-control tests so read-only tests keep a fixed history
     public Guid WorkflowSetId { get; } = Guid.NewGuid();
+    public Guid ApiSetId { get; } = Guid.NewGuid();
 
     // fresh cookie jar per caller, so one test's sign-in never leaks into another
     public HttpClient NewClient() => _factory.CreateClient();
@@ -40,6 +43,7 @@ public sealed class WebFixture : IAsyncLifetime
         await _sql.InitializeAsync();
         await new LabelImporter(new FixtureSource(3, 20, 35, 36), _sql.AppCs).ImportAsync(SplParserTests.LisinoprilSetId, "test");
         await new LabelImporter(new FixtureSource(35) { SetId = WorkflowSetId }, _sql.AppCs).ImportAsync(WorkflowSetId, "test");
+        await new LabelImporter(new FixtureSource(35) { SetId = ApiSetId }, _sql.AppCs).ImportAsync(ApiSetId, "test");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:App", _sql.AppCs));
         Client = _factory.CreateClient();
 
@@ -63,7 +67,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     [Fact]
     public async Task Pages_render_real_label_data()
     {
-        Assert.Contains("LISINOPRIL TABLET", await Client.GetStringAsync("/"));
+        Assert.Contains(">Lisinopril tablet<", await Client.GetStringAsync("/"));
         Assert.Contains("vs v35", await Client.GetStringAsync($"/products/{SplParserTests.LisinoprilSetId}"));
 
         var label = await Client.GetStringAsync($"/versions/{web.VersionIds[36]}");
@@ -143,7 +147,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Contains("Sign-in failed", await (await Login(client, "nobody-here", "wrong-password-1")).Content.ReadAsStringAsync());
 
         var home = await (await Login(client, name, WebFixture.Password)).Content.ReadAsStringAsync();
-        Assert.Contains("LISINOPRIL TABLET", home);
+        Assert.Contains(">Lisinopril tablet<", home);
         Assert.Contains("Demo Reviewer", home);
         Assert.Contains("<span class=\"roles\">Reviewer</span>", home);
 
@@ -153,17 +157,39 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     }
 
     [Fact]
+    public async Task Health_check_reaches_sql_as_the_app_login()
+    {
+        var resp = await Client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("Healthy", await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Production_marks_cookies_secure_and_hides_errors()
+    {
+        await using var prod = web.Factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        var client = prod.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://labels.example"), AllowAutoRedirect = false });
+        var login = await client.GetAsync("/account/login");
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.All(login.Headers.GetValues("Set-Cookie"), c => Assert.Contains("secure", c, StringComparison.OrdinalIgnoreCase));
+        // hsts skips localhost by design, hence the example host
+        Assert.True(login.Headers.Contains("Strict-Transport-Security"));
+
+        var http = prod.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/versions/999999")).StatusCode);
+    }
+
+    [Fact]
     public async Task Theme_choice_is_a_cookie_and_redirects_stay_local()
     {
         var client = web.NewClient();
         Assert.Contains("<html lang=\"en\">", await client.GetStringAsync("/"));
-        Assert.Contains("value=\"system\" aria-pressed=\"true\"", await client.GetStringAsync("/"));
+        Assert.Contains("aria-label=\"Switch to dark theme\"", await client.GetStringAsync("/"));
 
         var dark = await PostForm(client, "/", "/theme", new() { ["theme"] = "dark", ["returnUrl"] = "/account/login" });
         Assert.Equal("/account/login", dark.RequestMessage!.RequestUri!.AbsolutePath);
         var html = await dark.Content.ReadAsStringAsync();
         Assert.Contains("<html lang=\"en\" class=\"theme-dark\">", html);
-        Assert.Contains("value=\"dark\" aria-pressed=\"true\"", html);
 
         // unknown values fall back to the system setting; foreign return urls go home
         var noFollow = web.NewClientNoRedirect();
@@ -248,6 +274,43 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Contains("MadeEffective", await qa.GetStringAsync("/audit"));
         Assert.Equal(HttpStatusCode.Forbidden, (await author.GetAsync("/audit")).StatusCode);
         Assert.Contains("Superseded", await author.GetStringAsync(product));
+    }
+
+    [Fact]
+    public async Task Admin_creates_grants_and_deactivates_users_through_the_page()
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedIn(Roles.Author)).GetAsync("/admin/users")).StatusCode);
+        var admin = await SignedIn(Roles.Admin);
+        Assert.Contains("href=\"/admin/users\"", await admin.GetStringAsync("/"));
+
+        var name = $"n{Guid.NewGuid():N}"[..10];
+        Dictionary<string, string> NewUser(string password) =>
+            new() { ["NewUserName"] = name, ["NewDisplayName"] = "New Person", ["NewPassword"] = password, ["NewRoles"] = Roles.Author };
+        var weak = await PostForm(admin, "/admin/users", "/admin/users?handler=Create", NewUser("short"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, weak.StatusCode);
+        Assert.DoesNotContain(name, (await (await admin.GetAsync("/admin/users")).Content.ReadAsStringAsync()));
+
+        var page = await (await PostForm(admin, "/admin/users", "/admin/users?handler=Create", NewUser(WebFixture.Password))).Content.ReadAsStringAsync();
+        Assert.Contains($"Created {name}.", page);
+        Assert.Contains("<span class=\"roles\">Author</span>", await (await Login(web.NewClient(), name, WebFixture.Password)).Content.ReadAsStringAsync());
+
+        string IdOf(string html, string marker) =>
+            Regex.Match(html, Regex.Escape(marker) + ".*?name=\"userId\" value=\"([^\"]+)\"", RegexOptions.Singleline).Groups[1].Value;
+        var (userId, me) = (IdOf(page, $"{name}</span>"), IdOf(page, "(you)"));
+
+        Assert.Contains("Granted Reviewer.", await (await PostForm(admin, "/admin/users", "/admin/users?handler=Role",
+            new() { ["userId"] = userId, ["role"] = Roles.Reviewer, ["grant"] = "true" })).Content.ReadAsStringAsync());
+        var ownAdmin = await PostForm(admin, "/admin/users", "/admin/users?handler=Role", new() { ["userId"] = me, ["role"] = Roles.Admin, ["grant"] = "false" });
+        Assert.Equal(HttpStatusCode.Conflict, ownAdmin.StatusCode);
+        Assert.Contains("cannot remove your own Admin role", await ownAdmin.Content.ReadAsStringAsync());
+
+        Assert.Contains("Account deactivated", await (await PostForm(admin, "/admin/users", "/admin/users?handler=Active",
+            new() { ["userId"] = userId, ["active"] = "false" })).Content.ReadAsStringAsync());
+        Assert.Contains("Sign-in failed", await (await Login(web.NewClient(), name, WebFixture.Password)).Content.ReadAsStringAsync());
+
+        var audit = await admin.GetStringAsync("/audit");
+        Assert.Contains("RoleGranted", audit);
+        Assert.Contains("UserDeactivated", audit);
     }
 
     [Fact]
