@@ -63,9 +63,9 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
     };
 
-    async Task<IPage> NewPage(int width = 1280)
+    async Task<IPage> NewPage(int width = 1280, ColorScheme scheme = ColorScheme.Light)
     {
-        var context = await fx.Browser.NewContextAsync(new() { BaseURL = fx.BaseUrl, ViewportSize = new() { Width = width, Height = 900 } });
+        var context = await fx.Browser.NewContextAsync(new() { BaseURL = fx.BaseUrl, ViewportSize = new() { Width = width, Height = 900 }, ColorScheme = scheme });
         return await context.NewPageAsync();
     }
 
@@ -85,10 +85,12 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         Assert.True(result.Violations.Length == 0, $"{page.Url}\n{string.Join("\n", found)}");
     }
 
-    [Fact]
-    public async Task Public_pages_pass_axe_wcag21_aa()
+    [Theory]
+    [InlineData(ColorScheme.Light)]
+    [InlineData(ColorScheme.Dark)]
+    public async Task Public_pages_pass_axe_wcag21_aa(ColorScheme scheme)
     {
-        var page = await NewPage();
+        var page = await NewPage(scheme: scheme);
         foreach (var path in await PublicPaths())
         {
             await page.GotoAsync(path);
@@ -164,8 +166,9 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await AssertAccessible(page);
     }
 
+    // dark mode pinned by the footer switch, account menu opened from the keyboard, sign out from inside it
     [Fact]
-    public async Task Audit_trail_passes_axe()
+    public async Task Audit_trail_and_account_menu_pass_axe_in_dark_mode()
     {
         var admin = await fx.CreateUserAsync(Roles.Admin);
         var page = await NewPage();
@@ -174,6 +177,20 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await page.GetByLabel("Password").FillAsync(WebFixture.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Audit trail");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Dark" }).ClickAsync();
+        await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");
+        Assert.Equal("rgb(11, 17, 32)", await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor"));
+
+        var signOut = page.GetByRole(AriaRole.Button, new() { Name = "Sign out" });
+        await Assertions.Expect(signOut).ToBeHiddenAsync();
+        await page.Locator(".user-menu > summary").FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(signOut).ToBeVisibleAsync();
         await AssertAccessible(page);
+
+        await signOut.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");
     }
 }

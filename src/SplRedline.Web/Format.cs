@@ -9,4 +9,21 @@ public static class Format
     public static string Status(string status) => status == "InReview" ? "In review" : status;
 
     public static string StatusClass(string status) => $"badge s-{status.ToLowerInvariant()}";
+
+    // avatar placeholder until users have photos: first letters of the first and last word
+    public static string Initials(string? displayName)
+    {
+        var words = (displayName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => "?",
+            1 => char.ToUpperInvariant(words[0][0]).ToString(),
+            _ => $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[^1][0])}",
+        };
+    }
+
+    public const string ThemeCookie = "splredline.theme";
+
+    // null means follow the system setting
+    public static string? Theme(string? cookie) => cookie is "light" or "dark" ? cookie : null;
 }

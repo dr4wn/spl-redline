@@ -153,6 +153,27 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     }
 
     [Fact]
+    public async Task Theme_choice_is_a_cookie_and_redirects_stay_local()
+    {
+        var client = web.NewClient();
+        Assert.Contains("<html lang=\"en\">", await client.GetStringAsync("/"));
+        Assert.Contains("value=\"system\" aria-pressed=\"true\"", await client.GetStringAsync("/"));
+
+        var dark = await PostForm(client, "/", "/theme", new() { ["theme"] = "dark", ["returnUrl"] = "/account/login" });
+        Assert.Equal("/account/login", dark.RequestMessage!.RequestUri!.AbsolutePath);
+        var html = await dark.Content.ReadAsStringAsync();
+        Assert.Contains("<html lang=\"en\" class=\"theme-dark\">", html);
+        Assert.Contains("value=\"dark\" aria-pressed=\"true\"", html);
+
+        // unknown values fall back to the system setting; foreign return urls go home
+        var noFollow = web.NewClientNoRedirect();
+        var resp = await PostForm(noFollow, "/", "/theme", new() { ["theme"] = "<script>", ["returnUrl"] = "https://evil.example/" });
+        Assert.Equal("/", resp.Headers.Location!.ToString());
+        Assert.Contains(resp.Headers.GetValues("Set-Cookie"), c => c.StartsWith("splredline.theme=;"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/theme")).StatusCode);
+    }
+
+    [Fact]
     public async Task Sign_out_needs_post_with_antiforgery_and_redirects_stay_local()
     {
         var client = web.NewClient();
