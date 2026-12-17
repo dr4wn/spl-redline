@@ -150,7 +150,8 @@ public static partial class SplParser
     {
         foreach (var node in e.Nodes())
         {
-            if (node is XText t) sb.Append(t.Value);
+            // source line breaks are formatting; only block elements end a line
+            if (node is XText t) sb.Append(Whitespace().Replace(t.Value, " "));
             else if (node is XElement child)
             {
                 if (child.Name.LocalName == "td" || child.Name.LocalName == "th") sb.Append(" | ");

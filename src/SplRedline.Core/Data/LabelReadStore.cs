@@ -18,7 +18,11 @@ public sealed record VersionHeader(int LabelVersionId, Guid SetId, string Produc
     DateTime? EffectiveDate, DateTime? PublishedDate, string ContentHash, bool RequiresReview);
 
 public sealed record StoredSection(int LabelSectionId, int? ParentSectionId, int Ordinal, string LoincCode, string LoincDisplayName,
-    string SectionKey, string Title, string ContentText, string ContentXml, bool IsHighRisk);
+    string SectionKey, string Title, string ContentText, string ContentXml, bool IsHighRisk)
+{
+    // spl allows untitled sections (package label, rx-only line); the loinc name stands in
+    public string DisplayTitle => Title.Length > 0 ? Title : LoincDisplayName.Length > 0 ? LoincDisplayName : "Untitled section";
+}
 
 public sealed record VersionDetail(VersionHeader Header, IReadOnlyList<StoredSection> Sections);
 

@@ -1,7 +1,7 @@
 @page "/versions/{id:int}/sections/{sectionId:int}/edit"
 @model EditSectionModel
 @{
-    var title = Model.Section.Title.Length > 0 ? Model.Section.Title : Model.Section.LoincDisplayName;
+    var title = Model.Section.DisplayTitle;
     ViewData["Title"] = $"Edit {title}";
     ViewData["Nav"] = "products";
 }

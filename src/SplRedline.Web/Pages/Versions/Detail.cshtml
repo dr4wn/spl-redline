@@ -179,7 +179,7 @@
         <ul>
             @foreach (var s in children)
             {
-                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@DisplayTitle(s)@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
+                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@s.DisplayTitle@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
             }
         </ul>
     }
@@ -193,8 +193,8 @@
             var change = Model.ChangedById.GetValueOrDefault(s.LabelSectionId);
             <section id="s@(s.LabelSectionId)" class="label-section@(change is null ? "" : " changed")">
                 <div class="section-head l@(level)">
-                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
-                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a> }
+                    @Html.Raw($"<h{level}>")@s.DisplayTitle@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
+                    @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @s.DisplayTitle</span></a> }
                 </div>
                 @if (change is not null) { ChangeNav(s.LabelSectionId); }
                 <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
@@ -216,5 +216,4 @@
         </nav>
     }
 
-    static string DisplayTitle(StoredSection s) => s.Title.Length > 0 ? s.Title : s.LoincDisplayName;
 }

@@ -31,7 +31,7 @@ public sealed record SectionDiff(
     IReadOnlyList<DiffToken> Tokens,
     DoseChange? Doses)
 {
-    public string Title => New?.Title ?? Old!.Title;
+    public string Title => (New ?? Old!).DisplayTitle;
     public bool TitleChanged => Old is not null && New is not null && Old.Title != New.Title;
     public bool IsHighRisk => (Old?.IsHighRisk ?? false) || (New?.IsHighRisk ?? false);
 }
