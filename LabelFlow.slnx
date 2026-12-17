@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LabelFlow.Cli/LabelFlow.Cli.csproj" />
+    <Project Path="src/LabelFlow.Core/LabelFlow.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LabelFlow.Tests/LabelFlow.Tests.csproj" />
+  </Folder>
+</Solution>
