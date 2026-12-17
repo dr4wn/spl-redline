@@ -67,7 +67,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     [Fact]
     public async Task Pages_render_real_label_data()
     {
-        Assert.Contains("LISINOPRIL TABLET", await Client.GetStringAsync("/"));
+        Assert.Contains(">Lisinopril tablet<", await Client.GetStringAsync("/"));
         Assert.Contains("vs v35", await Client.GetStringAsync($"/products/{SplParserTests.LisinoprilSetId}"));
 
         var label = await Client.GetStringAsync($"/versions/{web.VersionIds[36]}");
@@ -147,7 +147,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Contains("Sign-in failed", await (await Login(client, "nobody-here", "wrong-password-1")).Content.ReadAsStringAsync());
 
         var home = await (await Login(client, name, WebFixture.Password)).Content.ReadAsStringAsync();
-        Assert.Contains("LISINOPRIL TABLET", home);
+        Assert.Contains(">Lisinopril tablet<", home);
         Assert.Contains("Demo Reviewer", home);
         Assert.Contains("<span class=\"roles\">Reviewer</span>", home);
 

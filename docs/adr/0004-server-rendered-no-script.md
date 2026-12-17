@@ -18,6 +18,9 @@ spans. Fonts (Instrument Sans, IBM Plex Serif, JetBrains Mono, all OFL) are self
 ## Consequences
 
 - No client-side validation or live preview while editing XML; the server re-parses and reports errors.
+- One exception: `wwwroot/js/filter.js` filters the product list as you type. It is a same-origin file, so the
+  CSP is unchanged, it never runs on pages with signature forms, and the server applies the same filter on
+  `?q=` when script is off.
 - Disclosure and navigation use native `<details>` and anchors, which work without script and with
   the keyboard.
 - `BrowserTests` runs axe (WCAG 2.1 AA) on public and signed-in pages, checks reflow at 320 px, and checks

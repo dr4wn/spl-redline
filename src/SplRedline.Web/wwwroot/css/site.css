@@ -141,8 +141,18 @@ h1 .badge { font-size: .8125rem; }
 .badge.k-removed { background: var(--rejected-bg); color: var(--rejected-fg); }
 .badge.risk { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px currentColor; }
 .badge.plain::before, .badge.risk::before, .badge.synthetic::before { display: none; }
+/* plain badges hold audit action names like RoleGranted, which need their case */
+.badge:not(.plain) { text-transform: lowercase; }
+.badge abbr { text-transform: none; text-decoration: none; }
+.badge.sm { font-size: .6875rem; padding: .15rem .4rem; gap: .25em; }
+.badge.sm::before { width: .35rem; height: .35rem; }
 /* simulator output: dashed outline so it never reads as a workflow status */
-.badge.synthetic { background: transparent; color: var(--synthetic-fg); border: 1px dashed currentColor; }
+.badge.synthetic { background: transparent; color: var(--synthetic-fg); border: 1px dotted currentColor; letter-spacing: .01em; }
+.badge.sm.synthetic { padding: .2rem .5rem; }
+/* follows a name or version link */
+.badge.synthetic { margin-left: .35rem; }
+br + .badge.synthetic { margin: .25rem 0 0; }
+.callout.synthetic .badge.synthetic { margin: 0 .2rem 0 0; }
 .callout.synthetic { background: transparent; border: 1px dashed var(--synthetic-fg); border-left-width: 3px; border-left-style: solid; }
 
 /* callouts: tint plus a leading rule, no box */
@@ -163,6 +173,7 @@ tbody tr { transition: background-color 150ms ease; }
 tbody tr:hover { background: var(--surface); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.date { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+td.version { white-space: nowrap; }
 td.detail { word-break: break-word; color: var(--muted); }
 td a { font-weight: 600; }
 
@@ -173,6 +184,11 @@ input[type="text"], input[type="search"], input[type="password"], input[type="da
     padding: .5rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); transition: border-color 150ms ease; }
 input:hover, textarea:hover, select:hover { border-color: var(--input-hover); }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
+/* own chevron so it sits off the edge in every browser; svg files because the csp blocks data: urls */
+select { appearance: none; padding-right: 2.5rem; background: var(--bg) url("select-light.svg") no-repeat right .875rem center; }
+html.theme-dark select { background-image: url("select-dark.svg"); }
+@media (prefers-color-scheme: dark) { html:not(.theme-light) select { background-image: url("select-dark.svg"); } }
+@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
 textarea { min-height: 5rem; resize: vertical; }
 textarea.code { font-family: var(--font-mono); font-size: .8125rem; line-height: 1.6; }
 .field { margin-bottom: var(--space-4); }
@@ -194,6 +210,7 @@ button.block { width: 100%; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin: 0 0 var(--space-4); }
 .toolbar .field { margin: 0; min-width: 12rem; flex: 1 1 12rem; max-width: 20rem; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 
 fieldset { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
 legend { font-weight: 600; font-size: .875rem; margin-bottom: var(--space-1); padding: 0; }

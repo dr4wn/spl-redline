@@ -8,7 +8,7 @@
     ViewData["Title"] = $"{Format.Version(c.From.SplVersion, c.From.LabelVersionId)} → {Format.Version(c.To.SplVersion, c.To.LabelVersionId)}";
 }
 <div class="page-head">
-    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@c.To.SetId">@c.To.ProductTitle</a></p>
+    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@c.To.SetId">@Format.ProductName(c.To.ProductTitle)</a></p>
     <h1>
         Redline <a href="/versions/@c.From.LabelVersionId">@Format.Version(c.From.SplVersion, c.From.LabelVersionId)</a> → <a href="/versions/@c.To.LabelVersionId">@Format.Version(c.To.SplVersion, c.To.LabelVersionId)</a>
     </h1>

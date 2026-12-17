@@ -9,12 +9,16 @@ public class IndexModel(LabelReadStore store) : PageModel
     public IReadOnlyList<ProductSummary> Products { get; private set; } = [];
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
 
-    // shortcut: filters the full list in memory, fine for hundreds of products; move into the proc past a few thousand
+    public int Shown { get; private set; }
+
+    // every row is rendered; non-matching rows are hidden so filter.js can widen the filter without a round trip
     public async Task OnGetAsync(CancellationToken ct)
     {
-        var all = await store.ListProductsAsync(ct);
-        var q = Q?.Trim();
-        Products = string.IsNullOrEmpty(q) ? all
-            : [.. all.Where(p => p.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || (p.Labeler?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))];
+        Products = await store.ListProductsAsync(ct);
+        Shown = Products.Count(Matches);
     }
+
+    public bool Matches(ProductSummary p) => Q?.Trim() is not { Length: > 0 } q || FilterText(p).Contains(q.ToLowerInvariant());
+
+    public static string FilterText(ProductSummary p) => $"{p.Title} {p.Labeler}".ToLowerInvariant();
 }

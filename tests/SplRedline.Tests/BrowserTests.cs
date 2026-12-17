@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Import;
 
@@ -115,6 +116,37 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
                 """);
             Assert.True(overflow <= 0, $"{path} scrolls sideways by {overflow}px: {culprits}");
         }
+    }
+
+    [Fact]
+    public async Task Product_filter_updates_as_you_type_and_works_without_script()
+    {
+        var page = await NewPage();
+        await page.GotoAsync("/");
+        var row = page.Locator($"tr:has(a[href='/products/{fx.SetId}'])");
+        var labeler = (await row.Locator("td").Nth(1).InnerTextAsync()).Trim();
+
+        await page.Locator("#q").FillAsync("no such product zz");
+        await Expect(row).ToBeHiddenAsync();
+        await Expect(page.Locator("#no-match")).ToBeVisibleAsync();
+        Assert.Contains("q=no", page.Url);
+
+        await page.Locator("#q").FillAsync(labeler.ToUpperInvariant());
+        await Expect(row).ToBeVisibleAsync();
+        await Expect(page.Locator("#no-match")).ToBeHiddenAsync();
+
+        await page.Locator("#q").FillAsync("");
+        await Expect(row).ToBeVisibleAsync();
+        Assert.DoesNotContain("q=", page.Url);
+        Assert.Equal(0, await page.Locator("form[role=search] button, form[role=search] a").CountAsync());
+
+        var noScript = await fx.Browser.NewContextAsync(new() { BaseURL = fx.BaseUrl, JavaScriptEnabled = false });
+        var plain = await noScript.NewPageAsync();
+        await plain.GotoAsync("/?q=no+such+product+zz");
+        await Expect(plain.Locator($"tr:has(a[href='/products/{fx.SetId}'])")).ToBeHiddenAsync();
+        await Expect(plain.Locator("#no-match")).ToBeVisibleAsync();
+        await noScript.CloseAsync();
+        await page.Context.CloseAsync();
     }
 
     [Fact]

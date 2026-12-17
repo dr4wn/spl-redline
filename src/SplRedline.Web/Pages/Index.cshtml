@@ -8,20 +8,20 @@
     <h1>Products</h1>
     <p class="subhead">SPL labels imported from DailyMed, with their Effective version.</p>
 </div>
-<form method="get" class="toolbar" role="search">
-    <div class="field">
-        <label for="q">Filter by product or labeler</label>
-        <input id="q" name="q" type="search" value="@Model.Q" autocomplete="off">
-    </div>
-    <button type="submit" class="secondary">Filter</button>
-    @if (!string.IsNullOrEmpty(Model.Q)) { <a href="/">Clear</a> }
-</form>
 @if (Model.Products.Count == 0)
 {
-    <p>@(string.IsNullOrEmpty(Model.Q) ? "No products imported yet. Run spl-redline import-dataset all." : $"No product matches \"{Model.Q}\".")</p>
+    <p>No products imported yet. Run spl-redline import-dataset all.</p>
 }
 else
 {
+    <form method="get" class="toolbar" role="search">
+        <div class="field">
+            <label for="q">Filter by product or labeler</label>
+            <input id="q" name="q" type="search" value="@Model.Q" autocomplete="off">
+        </div>
+    </form>
+    <p id="filter-status" class="sr-only" role="status"></p>
+    <p id="no-match" hidden="@(Model.Shown > 0)">No product matches the filter.</p>
     <div class="table-wrap" role="region" aria-labelledby="products-caption" tabindex="0">
     <table>
         <caption id="products-caption" class="sr-only">Products</caption>
@@ -31,11 +31,11 @@ else
         <tbody>
             @foreach (var p in Model.Products)
             {
-                <tr>
-                    <td><a href="/products/@p.SetId">@p.Title</a></td>
+                <tr data-filter="@IndexModel.FilterText(p)" hidden="@(!Model.Matches(p))">
+                    <td><a href="/products/@p.SetId">@Format.ProductName(p.Title)</a></td>
                     <td>@p.Labeler</td>
-                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">@Format.Version(p.EffectiveSplVersion, id)</a> }@if (p.EffectiveIsSynthetic) { <text> </text><span class="badge synthetic">Synthetic</span> }</td>
-                    <td class="date">@p.EffectivePublishedDate?.ToString("yyyy-MM-dd")</td>
+                    <td class="version">@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">@Format.Version(p.EffectiveSplVersion, id)</a> }@if (p.EffectiveIsSynthetic) { <br><span class="badge sm synthetic">Synthetic</span> }</td>
+                    <td class="date">@if (p.EffectivePublishedDate is { } pd) { @pd.ToString("yyyy-MM-dd") } else { <span class="note">n/a</span> }</td>
                     <td class="num">@p.VersionCount</td>
                     <td class="num">@(p.SyntheticChanges == 0 ? "" : p.SyntheticChanges)</td>
                 </tr>
@@ -44,3 +44,4 @@ else
     </table>
     </div>
 }
+<script src="~/js/filter.js" asp-append-version="true" type="module"></script>

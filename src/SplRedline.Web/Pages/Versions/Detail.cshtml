@@ -6,12 +6,12 @@
     var w = Model.Workflow.Header;
     var name = Format.Version(h.SplVersion, h.LabelVersionId);
     var baseName = Format.Version(w.BasedOnSplVersion, w.BasedOnVersionId ?? 0);
-    ViewData["Title"] = $"{h.ProductTitle} {name}";
+    ViewData["Title"] = $"{Format.ProductName(h.ProductTitle)} {name}";
     ViewData["Nav"] = "products";
     var signedIn = User.Identity?.IsAuthenticated == true;
 }
 <div class="page-head">
-    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@h.ProductTitle</a></p>
+    <p class="crumbs"><a href="/">Products</a> / <a href="/products/@h.SetId">@Format.ProductName(h.ProductTitle)</a></p>
     <h1>@(h.SplVersion is int n ? $"SPL version {n}" : $"Label change {h.LabelVersionId}") <span class="@Format.StatusClass(h.Status)">@Format.Status(h.Status)</span></h1>
     <dl class="facts">
         @if (h.PublishedDate is { } published) { <div><dt>Published</dt><dd>@published.ToString("yyyy-MM-dd")</dd></div> }

@@ -1,13 +1,13 @@
 @page "/products/{setId:guid}"
 @model ProductDetailModel
 @{
-    ViewData["Title"] = Model.Product.Title;
+    ViewData["Title"] = Format.ProductName(Model.Product.Title);
     ViewData["Nav"] = "products";
     var versions = Model.Versions;
 }
 <div class="page-head">
     <p class="crumbs"><a href="/">Products</a></p>
-    <h1>@Model.Product.Title</h1>
+    <h1>@Format.ProductName(Model.Product.Title)</h1>
     <dl class="facts">
         <div><dt>Labeler</dt><dd>@Model.Product.Labeler</dd></div>
         <div><dt>Set ID</dt><dd><code>@Model.Product.SetId</code></dd></div>
@@ -83,7 +83,7 @@ else if (Model.HasEffective && User.IsInRole(Roles.Author))
             <tr>
                 <td><a href="/versions/@v.LabelVersionId">@Format.Version(v.SplVersion, v.LabelVersionId)</a>@if (v.IsSynthetic) { <text> </text><span class="badge synthetic">Synthetic</span> }</td>
                 <td><span class="@Format.StatusClass(v.Status)">@Format.Status(v.Status)</span></td>
-                <td class="date">@v.PublishedDate?.ToString("yyyy-MM-dd")</td>
+                <td class="date">@if (v.PublishedDate is { } pd) { @pd.ToString("yyyy-MM-dd") } else { <span class="note">n/a</span> }</td>
                 <td class="date">@v.EffectiveDate?.ToString("yyyy-MM-dd")</td>
                 <td class="num">@v.SectionCount</td>
                 <td><code class="hash" title="@v.ContentHash">@v.ContentHash[..12]</code></td>
