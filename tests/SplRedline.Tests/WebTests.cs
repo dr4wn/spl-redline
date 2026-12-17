@@ -219,7 +219,14 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Contains($"value=\"{hash}\"", await author.GetStringAsync(edit));
         Assert.Equal(HttpStatusCode.OK, (await PostForm(author, edit, edit,
             new() { ["ContentXml"] = xml + "<paragraph>Added by test.</paragraph>", ["ExpectedHash"] = hash })).StatusCode);
-        Assert.Contains("Added by test.", await author.GetStringAsync(page));
+        var edited = await author.GetStringAsync(page);
+        Assert.Contains("Added by test.", edited);
+        // gist in the rail links the one changed section, and the section carries the click-through
+        var sectionId = Regex.Match(edit, "/sections/(\\d+)/edit").Groups[1].Value;
+        Assert.Contains("1 modified · 0 added · 0 removed", edited);
+        Assert.Matches($"<ol class=\"gist-list\">\\s*<li>\\s*<a href=\"#s{sectionId}\">", edited);
+        Assert.Contains($"<section id=\"s{sectionId}\" class=\"label-section changed\">", edited);
+        Assert.Contains("Change 1 of 1", edited);
 
         Assert.Equal(HttpStatusCode.OK, (await Sign(author, page, "Submit", WebFixture.Password)).Status);
 

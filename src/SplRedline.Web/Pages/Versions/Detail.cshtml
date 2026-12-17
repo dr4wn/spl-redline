@@ -28,6 +28,33 @@
 <div class="doc-layout">
     <aside class="rail" aria-labelledby="cc-heading">
         <h2 id="cc-heading">Change control</h2>
+        @if (Model.Diff is { } diff)
+        {
+            <div class="rail-section gist" id="gist">
+                <h3>What changed from @baseName</h3>
+                @if (diff.NoTextChange)
+                {
+                    <p class="note">No label text change yet.</p>
+                }
+                else
+                {
+                    <p class="note">@diff.Count(ChangeKind.Modified) modified · @diff.Count(ChangeKind.Added) added · @diff.Count(ChangeKind.Removed) removed, @diff.Count(ChangeKind.Unchanged) unchanged</p>
+                    <ol class="gist-list">
+                        @foreach (var c in Model.Changes)
+                        {
+                            var href = c.New is { } added ? $"#s{added.LabelSectionId}" : $"/compare?from={w.BasedOnVersionId}&to={h.LabelVersionId}";
+                            <li>
+                                <a href="@href">@c.Title</a>
+                                <span class="badges"><span class="badge k-@c.Kind.ToString().ToLowerInvariant()">@c.Kind</span>@if (c.IsHighRisk) { <span class="badge risk">High risk</span> }@if (c.Doses is not null) { <span class="badge risk">Dose</span> }</span>
+                            </li>
+                        }
+                    </ol>
+                    @if (diff.RequiresReview) { <p class="note">Reviewer signature required: @string.Join("; ", diff.ReviewReasons)</p> }
+                }
+                <p><a href="/compare?from=@w.BasedOnVersionId&to=@h.LabelVersionId">Open redline</a></p>
+            </div>
+        }
+
         @if (w.ChangeTitle is not null)
         {
             <div class="rail-section">
@@ -152,7 +179,7 @@
         <ul>
             @foreach (var s in children)
             {
-                <li><a href="#s@(s.LabelSectionId)">@DisplayTitle(s)</a>@{ Toc(s.LabelSectionId); }</li>
+                <li><a href="#s@(s.LabelSectionId)" class="@(Model.ChangedById.ContainsKey(s.LabelSectionId) ? "changed" : null)">@DisplayTitle(s)@if (Model.ChangedById.ContainsKey(s.LabelSectionId)) { <span class="sr-only"> (changed)</span> }</a>@{ Toc(s.LabelSectionId); }</li>
             }
         </ul>
     }
@@ -163,15 +190,30 @@
         foreach (var s in Model.Children[parentId])
         {
             var level = Math.Min(2 + depth, 6);
-            <section id="s@(s.LabelSectionId)" class="label-section">
+            var change = Model.ChangedById.GetValueOrDefault(s.LabelSectionId);
+            <section id="s@(s.LabelSectionId)" class="label-section@(change is null ? "" : " changed")">
                 <div class="section-head l@(level)">
-                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
+                    @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (change is not null) { <span class="badge k-@change.Kind.ToString().ToLowerInvariant()">@change.Kind</span> }@if (s.IsHighRisk) { <span class="badge risk">High risk</span> }@Html.Raw($"</h{level}>")
                     @if (editable) { <a class="edit-link" href="/versions/@Model.Version.Header.LabelVersionId/sections/@s.LabelSectionId/edit">Edit<span class="sr-only"> @DisplayTitle(s)</span></a> }
                 </div>
+                @if (change is not null) { ChangeNav(s.LabelSectionId); }
                 <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
                 @{ Body(s.LabelSectionId, depth + 1); }
             </section>
         }
+    }
+
+    // click-through between changed sections, in reading order
+    void ChangeNav(int sectionId)
+    {
+        var order = Model.ChangedInOrder;
+        var i = order.ToList().IndexOf(sectionId);
+        <nav class="change-nav" aria-label="Change @(i + 1) of @order.Count">
+            <span class="note">Change @(i + 1) of @order.Count</span>
+            @if (i > 0) { <a href="#s@(order[i - 1])">Previous change</a> }
+            @if (i < order.Count - 1) { <a href="#s@(order[i + 1])">Next change</a> }
+            <a href="#gist">Summary</a>
+        </nav>
     }
 
     static string DisplayTitle(StoredSection s) => s.Title.Length > 0 ? s.Title : s.LoincDisplayName;

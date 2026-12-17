@@ -160,6 +160,14 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await page.GetByRole(AriaRole.Button, new() { Name = "Save section" }).ClickAsync();
         await Assertions.Expect(page.Locator(".spl", new() { HasText = "Edited in a browser test." })).ToHaveCountAsync(1);
 
+        // the gist stays beside the label while scrolling and jumps to the change
+        await page.Mouse.WheelAsync(0, 4000);
+        var gistLink = page.Locator(".gist-list a", new() { HasText = "Hypertension" });
+        await Assertions.Expect(gistLink).ToBeInViewportAsync();
+        await gistLink.ClickAsync();
+        await Assertions.Expect(page.Locator(".label-section.changed .change-nav")).ToBeInViewportAsync();
+        await Assertions.Expect(page.Locator(".change-nav").First).ToContainTextAsync("Change 1 of 1");
+
         await page.Locator("#pw-Submit").FillAsync(WebFixture.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign and submit for review" }).ClickAsync();
         await Assertions.Expect(page.Locator("h1 .badge")).ToHaveTextAsync("In review");

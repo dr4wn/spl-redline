@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Data;
+using SplRedline.Core.Diff;
 using SplRedline.Core.Workflow;
 
 namespace SplRedline.Web.Pages;
@@ -14,6 +15,13 @@ public class VersionDetailModel(LabelReadStore store, WorkflowStore workflow, Si
     public WorkflowInfo Workflow { get; private set; } = null!;
     public ILookup<int?, StoredSection> Children { get; private set; } = null!;
     public string? Error { get; private set; }
+
+    // gist of a change against the version it was based on; null for imported versions
+    public LabelDiffResult? Diff { get; private set; }
+    public IReadOnlyList<SectionDiff> Changes { get; private set; } = [];
+    // changed sections present in this version, in reading order, for previous and next links
+    public IReadOnlyList<int> ChangedInOrder { get; private set; } = [];
+    public IReadOnlyDictionary<int, SectionDiff> ChangedById { get; private set; } = new Dictionary<int, SectionDiff>();
     [TempData] public string? Done { get; set; }
 
     [BindProperty] public string? Password { get; set; }
@@ -86,6 +94,18 @@ public class VersionDetailModel(LabelReadStore store, WorkflowStore workflow, Si
         Version = version;
         Workflow = info;
         Children = version.Sections.ToLookup(s => s.ParentSectionId);
+
+        if (info.Header.BasedOnVersionId is int baseId && await store.GetVersionAsync(baseId, ct) is { } baseVersion)
+        {
+            Diff = LabelDiff.Compare(baseVersion.Sections, version.Sections);
+            Changes = Diff.Sections.Where(s => s.Kind != ChangeKind.Unchanged).ToList();
+            ChangedById = Changes.Where(s => s.New is not null).ToDictionary(s => s.New!.LabelSectionId);
+            ChangedInOrder = ReadingOrder(null).Where(ChangedById.ContainsKey).ToList();
+        }
         return true;
     }
+
+    // same walk as the page body, so previous and next follow what the reader sees
+    IEnumerable<int> ReadingOrder(int? parentId) =>
+        Children[parentId].SelectMany(s => ReadingOrder(s.LabelSectionId).Prepend(s.LabelSectionId));
 }
