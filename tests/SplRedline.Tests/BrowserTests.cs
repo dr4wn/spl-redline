@@ -174,9 +174,9 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await AssertAccessible(page);
     }
 
-    // dark mode pinned by the footer switch, account menu opened from the keyboard, sign out from inside it
+    // dark mode pinned by the footer switch, account menu opened from the keyboard, user admin page, sign out from the menu
     [Fact]
-    public async Task Audit_trail_and_account_menu_pass_axe_in_dark_mode()
+    public async Task Audit_trail_account_menu_and_user_admin_pass_axe_in_dark_mode()
     {
         var admin = await fx.CreateUserAsync(Roles.Admin);
         var page = await NewPage();
@@ -197,6 +197,12 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await Assertions.Expect(signOut).ToBeVisibleAsync();
         await AssertAccessible(page);
 
+        await page.GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Users");
+        await page.GetByText("Add a user").ClickAsync();
+        await AssertAccessible(page);
+
+        await page.Locator(".user-menu > summary").ClickAsync();
         await signOut.ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("html")).ToHaveClassAsync("theme-dark");

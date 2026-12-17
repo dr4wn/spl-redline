@@ -21,6 +21,10 @@
                 {
                     <a href="/audit" aria-current="@(ViewData["Nav"] as string == "audit" ? "page" : null)">Audit trail</a>
                 }
+                @if (User.IsInRole(Roles.Admin))
+                {
+                    <a href="/admin/users" aria-current="@(ViewData["Nav"] as string == "users" ? "page" : null)">Users</a>
+                }
             </nav>
             <div class="user-nav"><partial name="_UserNav" /></div>
         </div>

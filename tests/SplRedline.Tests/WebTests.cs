@@ -278,6 +278,43 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     }
 
     [Fact]
+    public async Task Admin_creates_grants_and_deactivates_users_through_the_page()
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedIn(Roles.Author)).GetAsync("/admin/users")).StatusCode);
+        var admin = await SignedIn(Roles.Admin);
+        Assert.Contains("href=\"/admin/users\"", await admin.GetStringAsync("/"));
+
+        var name = $"n{Guid.NewGuid():N}"[..10];
+        Dictionary<string, string> NewUser(string password) =>
+            new() { ["NewUserName"] = name, ["NewDisplayName"] = "New Person", ["NewPassword"] = password, ["NewRoles"] = Roles.Author };
+        var weak = await PostForm(admin, "/admin/users", "/admin/users?handler=Create", NewUser("short"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, weak.StatusCode);
+        Assert.DoesNotContain(name, (await (await admin.GetAsync("/admin/users")).Content.ReadAsStringAsync()));
+
+        var page = await (await PostForm(admin, "/admin/users", "/admin/users?handler=Create", NewUser(WebFixture.Password))).Content.ReadAsStringAsync();
+        Assert.Contains($"Created {name}.", page);
+        Assert.Contains("<span class=\"roles\">Author</span>", await (await Login(web.NewClient(), name, WebFixture.Password)).Content.ReadAsStringAsync());
+
+        string IdOf(string html, string marker) =>
+            Regex.Match(html, Regex.Escape(marker) + ".*?name=\"userId\" value=\"([^\"]+)\"", RegexOptions.Singleline).Groups[1].Value;
+        var (userId, me) = (IdOf(page, $"{name}</span>"), IdOf(page, "(you)"));
+
+        Assert.Contains("Granted Reviewer.", await (await PostForm(admin, "/admin/users", "/admin/users?handler=Role",
+            new() { ["userId"] = userId, ["role"] = Roles.Reviewer, ["grant"] = "true" })).Content.ReadAsStringAsync());
+        var ownAdmin = await PostForm(admin, "/admin/users", "/admin/users?handler=Role", new() { ["userId"] = me, ["role"] = Roles.Admin, ["grant"] = "false" });
+        Assert.Equal(HttpStatusCode.Conflict, ownAdmin.StatusCode);
+        Assert.Contains("cannot remove your own Admin role", await ownAdmin.Content.ReadAsStringAsync());
+
+        Assert.Contains("Account deactivated", await (await PostForm(admin, "/admin/users", "/admin/users?handler=Active",
+            new() { ["userId"] = userId, ["active"] = "false" })).Content.ReadAsStringAsync());
+        Assert.Contains("Sign-in failed", await (await Login(web.NewClient(), name, WebFixture.Password)).Content.ReadAsStringAsync());
+
+        var audit = await admin.GetStringAsync("/audit");
+        Assert.Contains("RoleGranted", audit);
+        Assert.Contains("UserDeactivated", audit);
+    }
+
+    [Fact]
     public async Task Anonymous_posts_are_sent_to_sign_in()
     {
         var client = web.NewClientNoRedirect();

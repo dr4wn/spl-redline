@@ -2,6 +2,14 @@
 
 Label versioning and approval workflow for FDA Structured Product Labeling (SPL), built on public DailyMed data.
 
+ASP.NET Core (.NET 10) Razor Pages and a JSON API over SQL Server stored procedures, ASP.NET Core Identity, xUnit with
+Testcontainers and Playwright, deployed to IIS.
+
+| | |
+|---|---|
+| ![Version history of a lisinopril label](docs/screenshots/product-history.png) | ![Draft change with its summary of changed sections](docs/screenshots/change-gist.png) |
+| ![Redline of a draft against the Effective label](docs/screenshots/redline.png) | ![User administration in dark mode](docs/screenshots/users-dark.png) |
+
 ## Run locally (macOS, Apple Silicon)
 
 Needs .NET 10 SDK and a Docker runtime that can run amd64 images (Colima with `--vz-rosetta`, or Docker Desktop with Rosetta enabled).
@@ -30,7 +38,8 @@ dotnet run --project src/SplRedline.Web --launch-profile http   # http://localho
 ```
 
 Pages: product list, version history, rendered label (`/versions/{id}`), redline (`/compare?from=&to=`),
-sign-in, section editor for drafts, audit trail (`/audit`, Admin or QA Approver).
+sign-in, section editor for drafts, audit trail (`/audit`, Admin or QA Approver), user administration
+(`/admin/users`, Admin: create, grant and revoke roles, deactivate, unlock).
 API (`/api/v1`, OpenAPI at `/openapi/v1.json`):
 
 | | |
@@ -57,6 +66,11 @@ Electronic signatures are modeled on 21 CFR Part 11; this is a portfolio project
 - the database enforces the rules: the app login has EXECUTE only, procs check role, status and content hash, the
   author cannot review or approve, and a reviewer of the change cannot approve it
 - signatures and audit events live in append-only ledger tables
+- users are deactivated, never deleted, so every signature keeps its signer; role changes, deactivation and unlocks
+  are audited under the admin who made them, and an admin cannot remove their own Admin role or deactivate themselves
+- a role change or deactivation rotates the user's security stamp, so open sessions pick it up within a minute
+
+Not built: review comments, adding or removing sections in a draft, forced password change at first sign-in.
 
 ## Tests
 

@@ -14,6 +14,7 @@ var appCs = builder.Configuration.GetConnectionString("App")
     ?? throw new InvalidOperationException("ConnectionStrings:App is not set (env ConnectionStrings__App).");
 builder.Services.AddSingleton(new LabelReadStore(appCs));
 builder.Services.AddSingleton(new WorkflowStore(appCs));
+builder.Services.AddSingleton(new UserAdminStore(appCs));
 builder.Services.AddScoped<Signing>();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.AddSplRedlineIdentity(appCs).AddSignInManager();

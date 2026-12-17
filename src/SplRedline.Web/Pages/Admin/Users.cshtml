@@ -1,0 +1,102 @@
+@page "/admin/users"
+@model SplRedline.Web.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Users";
+    ViewData["Nav"] = "users";
+    var now = DateTimeOffset.UtcNow;
+}
+<div class="page-head">
+    <h1>Users</h1>
+    <p class="subhead">Accounts are deactivated, never deleted, so every signature and audit event keeps its person. Changes here are audited under your name.</p>
+</div>
+
+@if (Model.Done is not null) { <div class="callout ok" role="status"><p>@Model.Done</p></div> }
+@if (Model.Error is not null) { <div class="callout error" role="alert"><p>@Model.Error</p></div> }
+
+<details class="disclosure" open="@(Model.Error is not null && Model.NewUserName is not null)">
+    <summary>Add a user</summary>
+    <form method="post" asp-page-handler="Create" class="disclosure-body">
+        <div class="field">
+            <label asp-for="NewUserName"></label>
+            <input asp-for="NewUserName" autocomplete="off">
+            <span asp-validation-for="NewUserName"></span>
+        </div>
+        <div class="field">
+            <label asp-for="NewDisplayName"></label>
+            <input asp-for="NewDisplayName" autocomplete="off">
+            <span asp-validation-for="NewDisplayName"></span>
+        </div>
+        <div class="field">
+            <label asp-for="NewPassword"></label>
+            <input asp-for="NewPassword" autocomplete="new-password" aria-describedby="pw-help">
+            <p class="help" id="pw-help">At least 12 characters with upper and lower case, a digit and a symbol. Share it out of band.</p>
+            <span asp-validation-for="NewPassword"></span>
+        </div>
+        <fieldset class="field">
+            <legend>Roles</legend>
+            <div class="checks">
+                @foreach (var role in Roles.All)
+                {
+                    <label><input type="checkbox" name="NewRoles" value="@role" checked="@Model.NewRoles.Contains(role)"> @Format.Role(role)</label>
+                }
+            </div>
+        </fieldset>
+        <div><button type="submit">Create user</button></div>
+    </form>
+</details>
+
+<div class="table-wrap" role="region" aria-labelledby="users-caption" tabindex="0">
+    <table class="users">
+        <caption id="users-caption" class="sr-only">Users, active first</caption>
+        <thead><tr><th scope="col">User</th><th scope="col">Roles</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                var self = u.UserId == Model.Me;
+                <tr class="@(u.IsActive ? null : "inactive")">
+                    <th scope="row" class="who-cell">
+                        <span class="avatar sm" aria-hidden="true">@Format.Initials(u.DisplayName)</span>
+                        <span>@u.DisplayName@if (self) { <span class="note"> (you)</span> }<br><span class="note">@u.UserName</span></span>
+                    </th>
+                    <td>
+                        <div class="role-toggles">
+                            @foreach (var role in Roles.All)
+                            {
+                                var has = u.RoleList.Contains(role);
+                                var locked = self && role == Roles.Admin;
+                                <form method="post" asp-page-handler="Role">
+                                    <input type="hidden" name="userId" value="@u.UserId">
+                                    <input type="hidden" name="role" value="@role">
+                                    <input type="hidden" name="grant" value="@(has ? "false" : "true")">
+                                    <button type="submit" class="toggle" aria-pressed="@(has ? "true" : "false")" disabled="@locked">@Format.Role(role)<span class="sr-only"> for @u.DisplayName</span></button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                    <td>
+                        @if (!u.IsActive) { <span class="badge">Deactivated</span> }
+                        else if (u.IsLockedOut(now)) { <span class="badge s-rejected">Locked until @u.LockoutEnd!.Value.UtcDateTime.ToString("HH:mm") UTC</span> }
+                        else { <span class="badge s-effective">Active</span> }
+                    </td>
+                    <td class="actions">
+                        @if (u.IsLockedOut(now))
+                        {
+                            <form method="post" asp-page-handler="Unlock">
+                                <input type="hidden" name="userId" value="@u.UserId">
+                                <button type="submit" class="secondary">Unlock<span class="sr-only"> @u.DisplayName</span></button>
+                            </form>
+                        }
+                        @if (!self)
+                        {
+                            <form method="post" asp-page-handler="Active">
+                                <input type="hidden" name="userId" value="@u.UserId">
+                                <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")">
+                                <button type="submit" class="@(u.IsActive ? "danger" : "secondary")">@(u.IsActive ? "Deactivate" : "Reactivate")<span class="sr-only"> @u.DisplayName</span></button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

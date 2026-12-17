@@ -22,6 +22,8 @@ public static class Format
         };
     }
 
+    public static string Role(string role) => role == "QAApprover" ? "QA Approver" : role;
+
     public const string ThemeCookie = "splredline.theme";
 
     // null means follow the system setting

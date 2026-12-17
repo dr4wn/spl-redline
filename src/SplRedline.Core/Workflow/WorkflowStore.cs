@@ -25,6 +25,9 @@ public sealed record AuditRow(long AuditEventId, DateTime OccurredUtc, string Us
 public sealed class WorkflowException(int status, string message) : Exception(message)
 {
     public int Status { get; } = status;
+
+    public static bool IsRule(SqlException ex) => ex.Number is 50403 or 50404 or 50409 or 50422;
+    public static WorkflowException FromRule(SqlException ex) => new(ex.Number - 50000, ex.Message);
 }
 
 public sealed class WorkflowStore(string connectionString)
@@ -123,9 +126,9 @@ public sealed class WorkflowStore(string connectionString)
         {
             return await action(db);
         }
-        catch (SqlException ex) when (ex.Number is 50403 or 50404 or 50409 or 50422)
+        catch (SqlException ex) when (WorkflowException.IsRule(ex))
         {
-            throw new WorkflowException(ex.Number - 50000, ex.Message);
+            throw WorkflowException.FromRule(ex);
         }
         // UX_LabelVersion_OneOpen lost a race with another draft
         catch (SqlException ex) when (ex.Number is 2601 or 2627)
