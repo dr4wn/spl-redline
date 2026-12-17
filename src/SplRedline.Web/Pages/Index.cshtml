@@ -1,0 +1,30 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Products";
+}
+<h1>Products</h1>
+@if (Model.Products.Count == 0)
+{
+    <p>No products imported yet. Run <code>spl-redline import &lt;setid&gt;</code>.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr><th scope="col">Product</th><th scope="col">Labeler</th><th scope="col">Effective version</th><th scope="col">Published</th><th scope="col">Versions</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Products)
+            {
+                <tr>
+                    <td><a href="/products/@p.SetId">@p.Title</a></td>
+                    <td>@p.Labeler</td>
+                    <td>@if (p.EffectiveVersionId is { } id) { <a href="/versions/@id">v@(p.EffectiveSplVersion)</a> }</td>
+                    <td>@p.EffectivePublishedDate?.ToString("yyyy-MM-dd")</td>
+                    <td class="num">@p.VersionCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

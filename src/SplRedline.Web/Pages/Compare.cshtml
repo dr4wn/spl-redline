@@ -1,0 +1,109 @@
+@page "/compare"
+@using System.Net
+@model CompareModel
+@{
+    var c = Model.Comparison;
+    var d = c.Diff;
+    ViewData["Title"] = $"v{c.From.SplVersion} → v{c.To.SplVersion}";
+}
+<p class="crumbs"><a href="/products/@c.To.SetId">@c.To.ProductTitle</a></p>
+<h1>
+    <a href="/versions/@c.From.LabelVersionId">v@(c.From.SplVersion)</a> → <a href="/versions/@c.To.LabelVersionId">v@(c.To.SplVersion)</a>
+</h1>
+<p class="subhead">
+    @c.From.Status, published @c.From.PublishedDate?.ToString("yyyy-MM-dd") → @c.To.Status, published @c.To.PublishedDate?.ToString("yyyy-MM-dd")
+    · <a href="/compare?from=@c.To.LabelVersionId&to=@c.From.LabelVersionId">swap</a>
+</p>
+
+<dl class="summary" aria-label="Change summary">
+    <div><dt>Modified</dt><dd>@d.Count(ChangeKind.Modified)</dd></div>
+    <div><dt>Added</dt><dd>@d.Count(ChangeKind.Added)</dd></div>
+    <div><dt>Removed</dt><dd>@d.Count(ChangeKind.Removed)</dd></div>
+    <div><dt>Unchanged</dt><dd>@d.Count(ChangeKind.Unchanged)</dd></div>
+</dl>
+
+@if (d.NoTextChange)
+{
+    <div class="notice" role="status">
+        <p><strong>No label text change.</strong>
+        @if (c.HashesMatch)
+        {
+            <text>Content hashes are identical.</text>
+        }
+        else
+        {
+            <text>Content hashes differ because the SPL markup changed (for example regenerated cross-reference link targets). A signature on one version does not carry over to the other.</text>
+        }
+        </p>
+    </div>
+}
+else if (d.RequiresReview)
+{
+    <div class="notice strong" role="status">
+        <p><strong>Reviewer signature required</strong> under the change-control rules:</p>
+        <ul>
+            @foreach (var r in d.ReviewReasons)
+            {
+                <li>@r</li>
+            }
+        </ul>
+    </div>
+}
+else
+{
+    <div class="notice" role="status"><p>No high-risk section or dose value changed. QA approval only.</p></div>
+}
+
+@if (!d.NoTextChange)
+{
+    <p>
+        @if (Model.ShowUnchanged)
+        {
+            <a href="/compare?from=@c.From.LabelVersionId&to=@c.To.LabelVersionId">Hide unchanged sections</a>
+        }
+        else
+        {
+            <a href="/compare?from=@c.From.LabelVersionId&to=@c.To.LabelVersionId&all=true">Show unchanged sections</a>
+        }
+    </p>
+}
+
+@foreach (var s in d.Sections.Where(s => Model.ShowUnchanged || s.Kind != ChangeKind.Unchanged))
+{
+    <section id="@Anchor(s)" class="diff-section @s.Kind.ToString().ToLowerInvariant()">
+        <h2>
+            @if (s.TitleChanged)
+            {
+                <del><span class="sr-only">old title: </span>@s.Old!.Title</del> <ins><span class="sr-only">new title: </span>@s.New!.Title</ins>
+            }
+            else
+            {
+                @s.Title
+            }
+        </h2>
+        <p class="badges">
+            <span class="badge">@s.Kind</span>
+            @if (s.IsHighRisk) { <span class="badge">High risk</span> }
+            @if (s.MatchedBy == MatchedBy.Title) { <span class="badge">Matched by title</span> }
+            @if (s.Doses is { } doses)
+            {
+                <span class="badge">Dose values changed</span>
+                <span class="doses">@doses.Describe()</span>
+            }
+        </p>
+        <div class="diff-text">@Html.Raw(s.Kind == ChangeKind.Unchanged ? WebUtility.HtmlEncode(s.New!.ContentText) : Redline(s.Tokens))</div>
+    </section>
+}
+
+@functions {
+    // built in code because Razor whitespace between tags shows up under pre-wrap
+    static string Redline(IReadOnlyList<DiffToken> tokens) => string.Concat(tokens.Select(t => t.Kind switch
+    {
+        TokenKind.Deleted => $"<del><span class=\"sr-only\">deleted: </span>{WebUtility.HtmlEncode(t.Text)}</del>",
+        TokenKind.Inserted => $"<ins><span class=\"sr-only\">inserted: </span>{WebUtility.HtmlEncode(t.Text)}</ins>",
+        _ => WebUtility.HtmlEncode(t.Text),
+    }));
+
+    // stable across reloads, so a reviewer can link to one change
+    static string Anchor(SectionDiff s) => $"{(s.Old is { } o ? $"o{o.LabelSectionId}" : "")}{(s.New is { } n ? $"n{n.LabelSectionId}" : "")}";
+}

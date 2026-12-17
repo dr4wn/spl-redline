@@ -1,0 +1,50 @@
+@page "/versions/{id:int}"
+@using SplRedline.Core.Spl
+@model VersionDetailModel
+@{
+    var h = Model.Version.Header;
+    ViewData["Title"] = $"{h.ProductTitle} v{h.SplVersion}";
+}
+<p class="crumbs"><a href="/products/@h.SetId">@h.ProductTitle</a></p>
+<h1>SPL version @h.SplVersion <span class="status">@h.Status</span></h1>
+<dl class="meta">
+    <dt>Published</dt><dd>@h.PublishedDate?.ToString("yyyy-MM-dd")</dd>
+    <dt>Label revision</dt><dd>@h.EffectiveDate?.ToString("yyyy-MM-dd")</dd>
+    <dt>SHA-256</dt><dd><code class="hash">@h.ContentHash</code></dd>
+</dl>
+
+<nav aria-labelledby="toc-heading" class="toc">
+    <h2 id="toc-heading">Contents</h2>
+    @{ Toc(null); }
+</nav>
+
+@{ Body(null, 0); }
+
+@functions {
+    void Toc(int? parentId)
+    {
+        var children = Model.Children[parentId].ToList();
+        if (children.Count == 0) return;
+        <ul>
+            @foreach (var s in children)
+            {
+                <li><a href="#s@(s.LabelSectionId)">@DisplayTitle(s)</a>@{ Toc(s.LabelSectionId); }</li>
+            }
+        </ul>
+    }
+
+    void Body(int? parentId, int depth)
+    {
+        foreach (var s in Model.Children[parentId])
+        {
+            var level = Math.Min(2 + depth, 6);
+            <section id="s@(s.LabelSectionId)" class="label-section">
+                @Html.Raw($"<h{level}>")@DisplayTitle(s)@if (s.IsHighRisk) { <span class="badge">High risk</span> }@Html.Raw($"</h{level}>")
+                <div class="spl">@Html.Raw(SplHtml.Render(s.ContentXml))</div>
+                @{ Body(s.LabelSectionId, depth + 1); }
+            </section>
+        }
+    }
+
+    static string DisplayTitle(StoredSection s) => s.Title.Length > 0 ? s.Title : s.LoincDisplayName;
+}

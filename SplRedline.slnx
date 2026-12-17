@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SplRedline.Cli/SplRedline.Cli.csproj" />
+    <Project Path="src/SplRedline.Core/SplRedline.Core.csproj" />
+    <Project Path="src/SplRedline.Web/SplRedline.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SplRedline.Tests/SplRedline.Tests.csproj" />
+  </Folder>
+</Solution>
