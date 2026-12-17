@@ -33,6 +33,11 @@ jobs:
       - run: cp -r deploy docs/deploy.md out/
       - name: web.config targets in-process hosting
         run: grep -q 'hostingModel="inprocess"' out/web/web.config
+      - name: cli ships the reference datasets
+        run: |
+          count=$(jq '[to_entries[] | select(.key | startswith("_") | not) | .value[].setId] | unique | length' out/cli/reference/datasets.json)
+          echo "$count unique set ids"
+          test "$count" -ge 20
       - uses: actions/upload-artifact@v7
         with:
           name: spl-redline-${{ github.sha }}
