@@ -4,12 +4,13 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Data;
 using SplRedline.Core.Diff;
+using SplRedline.Core.Evidence;
 using SplRedline.Core.Workflow;
 
 namespace SplRedline.Web.Pages;
 
 // get is public; every post re-checks sign-in here and role, status and hash in the proc
-public class VersionDetailModel(LabelReadStore store, WorkflowStore workflow, Signing signing) : PageModel
+public class VersionDetailModel(LabelReadStore store, WorkflowStore workflow, EvidenceStore evidence, Signing signing) : PageModel
 {
     public VersionDetail Version { get; private set; } = null!;
     public WorkflowInfo Workflow { get; private set; } = null!;
@@ -40,6 +41,21 @@ public class VersionDetailModel(LabelReadStore store, WorkflowStore workflow, Si
 
     public async Task<IActionResult> OnGetAsync(int id, CancellationToken ct) =>
         await LoadAsync(id, ct) ? Page() : NotFound();
+
+    public async Task<IActionResult> OnGetEvidenceAsync(int id, CancellationToken ct)
+    {
+        if (UserId is not { } user) return Challenge();
+        try
+        {
+            var document = await evidence.GetAsync(id, user, ct);
+            Response.Headers.CacheControl = "no-store";
+            return File(EvidenceArchive.Create(document), "application/zip", $"spl-redline-change-{id}-evidence.zip");
+        }
+        catch (WorkflowException ex)
+        {
+            return StatusCode(ex.Status, ex.Message);
+        }
+    }
 
     public Task<IActionResult> OnPostSubmitAsync(int id, CancellationToken ct) =>
         Sign(id, "Submitted for review.", (user, hash) => workflow.SubmitAsync(id, user, hash, ct), ct);

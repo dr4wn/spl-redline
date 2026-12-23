@@ -7,6 +7,10 @@ Versioning.
 
 ### Added
 
+- Closed change requests can be exported by an Admin or QA Approver as a versioned evidence ZIP containing canonical
+  JSON, self-contained printable HTML and a SHA-256 manifest.
+- `spl-redline evidence verify <bundle.zip>` verifies an evidence bundle offline, including its archive structure,
+  manifest, content hashes, review-round flags and deterministic HTML rendering.
 - DailyMed SPL import, version history, section rendering and redline comparison
 - Draft, review, approval, effective, rejection, withdrawal and send-back workflows
 - ASP.NET Core Identity with role enforcement, lockout and password re-entry for signatures

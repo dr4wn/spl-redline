@@ -97,6 +97,16 @@
             </ol>
         </div>
 
+        @if (signedIn && (Model.Can(Roles.Admin) || Model.Can(Roles.QAApprover))
+            && h.Status is "Effective" or "Superseded" or "Rejected" && w.ChangeTitle is not null)
+        {
+            <div class="rail-section">
+                <h3>Evidence</h3>
+                <p class="note">Portable JSON, printable HTML, workflow history and SHA-256 checksums.</p>
+                <p><a class="button secondary block" href="/versions/@h.LabelVersionId?handler=Evidence">Download evidence ZIP</a></p>
+            </div>
+        }
+
         @if (!signedIn && w.ChangeTitle is not null && h.Status is "Draft" or "InReview" or "Approved")
         {
             <p class="note"><a href="/account/login?ReturnUrl=/versions/@h.LabelVersionId">Sign in</a> to act on this change.</p>

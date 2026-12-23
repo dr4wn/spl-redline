@@ -12,6 +12,7 @@ e-signatures modeled on 21 CFR Part 11. Built with ASP.NET Core and SQL Server.
 - **Runs change control**: Draft → In review → Approved → Effective, with send back, reject and withdraw
 - **Signs** each step with a re-entered password, bound to a SHA-256 of the content, and re-checked on every view
 - **Audits** every action in append-only ledger tables
+- **Exports evidence** for a closed change as canonical JSON, printable HTML, and SHA-256 checksums in a verifiable ZIP
 - **Simulates** a 17-person review team to load-test the rules, with all of its output labeled synthetic
 
 Signatures are modeled on 21 CFR Part 11. This is a portfolio project, not a validated or compliant system.
@@ -39,10 +40,11 @@ The feature MVP is complete. `v0.1.0` is waiting on the release baseline and an 
 - **Data:** SQL Server 2022 with Dapper and DbUp. The app login can only execute stored procedures, which enforce
   roles, separation of duties and content hashes.
 - **Auth:** ASP.NET Core Identity over custom Dapper stores, with lockout after five failed passwords
-- **Tests:** 83 xUnit tests: parser and diff, SQL Server through Testcontainers, Playwright with axe for WCAG 2.1 AA
+- **Tests:** 87 xUnit tests: parser and diff, evidence archives, SQL Server through Testcontainers, Playwright with axe for WCAG 2.1 AA
 - **Deploy:** IIS in-process, see [docs/deploy.md](docs/deploy.md)
 
 Design decisions are in [docs/adr](docs/adr). Release changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+The evidence bundle format and its verification limits are documented in [docs/evidence.md](docs/evidence.md).
 
 ## Run it
 
@@ -98,6 +100,12 @@ dotnet run --project src/SplRedline.Web --launch-profile http
 
 Tests: `dotnet test -c Release`.
 </details>
+
+Verify an exported evidence bundle without a database or network connection:
+
+```powershell
+dotnet .\spl-redline.dll evidence verify .\spl-redline-change-42-evidence.zip
+```
 
 Then open http://localhost:5143 and sign in as `author`, `reviewer`, `qa` or `admin` with the demo password.
 
