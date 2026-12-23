@@ -146,7 +146,7 @@ public sealed record EvidenceSignatureRow(
     bool IsSynthetic);
 
 public sealed record EvidenceTransitionRow(
-    long WorkflowTransitionId,
+    int WorkflowTransitionId,
     string? FromStatus,
     string ToStatus,
     string UserId,
