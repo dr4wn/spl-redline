@@ -26,6 +26,9 @@ Compare every hash exactly. Record the tag, full commit SHA and hashes in the re
 
 ## Inputs required before touching the server
 
+Copy `deploy/DEPLOYMENT-INPUTS.md` for the target and complete its nonsecret fields. Record secret-store references,
+never secret values, in the copy.
+
 - Windows Server hostname and an approved maintenance window
 - IIS and ASP.NET Core Hosting Bundle for .NET 10
 - public application hostname and a matching certificate with private key in `LocalMachine\My`

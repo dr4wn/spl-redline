@@ -17,7 +17,12 @@ Versioning.
 - SQL-computed content hashes, append-only audit records and execute-only application access
 - Razor Pages UI, JSON APIs, workflow simulation and accessible browser coverage
 - SQL Server migrations, IIS configuration, CI packaging and deployment documentation
+- Deployment intake template for server values, recovery ownership and secret-store references
 - Dependency auditing, secret scanning, Dependabot and checksummed release bundles
+
+### Fixed
+
+- The IIS installer now recognizes ASP.NET Core 10 when `dotnet --list-runtimes` returns multiple installed runtimes.
 
 ### Security
 
