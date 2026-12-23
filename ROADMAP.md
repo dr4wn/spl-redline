@@ -13,6 +13,7 @@ The feature MVP is complete:
 - role-based draft, review, approval and effective workflows
 - password re-entry for signatures bound to a content hash
 - append-only audit records and user administration
+- offline-verifiable evidence ZIPs with canonical JSON, printable HTML and SHA-256 manifests
 - JSON APIs, a workflow simulator and accessible browser tests
 - SQL Server migrations, an execute-only application login and IIS packaging
 
@@ -23,13 +24,13 @@ Windows certificate binding, production SQL TLS, backup restoration or an upgrad
 
 Target: `v0.1.0`.
 
-- [ ] Keep the test and security jobs green on the release commit.
+- [x] Keep the test and security jobs green on the release commit.
 - [x] Fail restore on known NuGet vulnerabilities, including transitive dependencies.
 - [x] Scan full Git history for committed secrets.
 - [x] Pin every GitHub Action to an immutable commit and enable Dependabot updates.
 - [x] Define versioned web and CLI ZIP releases with SHA-256 checksums.
 - [x] Add release notes, an MIT license file and a private vulnerability-reporting path.
-- [ ] Protect `main` and require the test and security jobs before merge.
+- [x] Protect `main` and require the test and security jobs before merge.
 - [ ] Retain the release artifact and the previous known-good artifact outside ephemeral CI storage.
 
 Exit criterion: the reviewed `v0.1.0` tag produces a GitHub Release whose checksums verify and whose contents match the

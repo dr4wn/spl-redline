@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SplRedline.Core.Auth;
+using SplRedline.Core.Evidence;
 
 namespace SplRedline.Tests;
 
@@ -270,6 +271,16 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
         Assert.Contains("Now Effective.", done);
         Assert.Contains("<span class=\"badge s-effective\">Effective</span>", done);
         Assert.Equal(3, Regex.Matches(done, "Matches current content").Count);
+
+        Assert.Contains("Download evidence ZIP", done);
+        Assert.Equal(HttpStatusCode.Forbidden, (await author.GetAsync($"{page}?handler=Evidence")).StatusCode);
+        var bundle = await qa.GetAsync($"{page}?handler=Evidence");
+        Assert.Equal(HttpStatusCode.OK, bundle.StatusCode);
+        Assert.Equal("application/zip", bundle.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("attachment", bundle.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Contains("no-store", bundle.Headers.CacheControl!.ToString());
+        var verified = EvidenceArchive.Verify(new MemoryStream(await bundle.Content.ReadAsByteArrayAsync()));
+        Assert.True(verified.Success, string.Join(Environment.NewLine, verified.Errors));
 
         Assert.Contains("MadeEffective", await qa.GetStringAsync("/audit"));
         Assert.Equal(HttpStatusCode.Forbidden, (await author.GetAsync("/audit")).StatusCode);

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using SplRedline.Core.Auth;
+using SplRedline.Core.Evidence;
 using SplRedline.Core.Simulation;
 
 const string usage = """
@@ -17,6 +18,8 @@ const string usage = """
       spl-redline simulate <name|all> [--seed N] [--cycles N] [--parallel N]
                                           synthetic users run synthetic changes through the workflow, needs SPLREDLINE_APP_CS
       spl-redline versions <setid>        needs SPLREDLINE_APP_CS
+      spl-redline evidence verify <bundle.zip>
+                                          verifies an evidence bundle offline; no database or network needed
       spl-redline user add <name> <display name> [role ...]
                                           password from stdin, needs SPLREDLINE_APP_CS
       spl-redline user grant <name> <role>
@@ -126,6 +129,17 @@ try
             foreach (var v in rows)
                 Console.WriteLine($"{v.SplVersion,4}  {v.Status,-11} {v.PublishedDate:yyyy-MM-dd}  {v.EffectiveDate:yyyy-MM-dd}  {v.SectionCount,8}  {((string)v.ContentHash)[..16]}…");
             return 0;
+        }
+
+        case "evidence" when args is ["evidence", "verify", var path]:
+        {
+            var result = EvidenceArchive.Verify(path);
+            foreach (var check in result.Checks) Console.WriteLine($"PASS: {check}");
+            foreach (var error in result.Errors) Console.Error.WriteLine($"FAIL: {error}");
+            Console.WriteLine($"LIMIT: {EvidenceFormat.VerificationScope}");
+            if (result.Success && result.Document is { } document)
+                Console.WriteLine($"Verified change {document.Change.ChangeRequestId}, label version {document.Change.LabelVersionId}, SHA-256 {document.Target.CalculatedContentHash}.");
+            return result.Success ? 0 : 1;
         }
 
         case "user" when args.Length >= 3:

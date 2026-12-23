@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using SplRedline.Core.Auth;
 using SplRedline.Core.Data;
+using SplRedline.Core.Evidence;
 using SplRedline.Core.Workflow;
 using SplRedline.Web;
 
@@ -14,6 +15,7 @@ var appCs = builder.Configuration.GetConnectionString("App")
     ?? throw new InvalidOperationException("ConnectionStrings:App is not set (env ConnectionStrings__App).");
 builder.Services.AddSingleton(new LabelReadStore(appCs));
 builder.Services.AddSingleton(new WorkflowStore(appCs));
+builder.Services.AddSingleton(new EvidenceStore(appCs));
 builder.Services.AddSingleton(new UserAdminStore(appCs));
 builder.Services.AddScoped<Signing>();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();

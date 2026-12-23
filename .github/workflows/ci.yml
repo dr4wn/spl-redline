@@ -72,7 +72,7 @@ jobs:
         run: |
           mkdir -p dist/ops
           cp -r deploy dist/ops/
-          cp docs/deploy.md docs/release-checklist.md ROADMAP.md CHANGELOG.md SECURITY.md LICENSE dist/ops/
+          cp docs/deploy.md docs/evidence.md docs/release-checklist.md ROADMAP.md CHANGELOG.md SECURITY.md LICENSE dist/ops/
           (cd stage/web && zip -q -r "../../dist/spl-redline-${GITHUB_SHA}-web.zip" .)
           (cd stage/cli && zip -q -r "../../dist/spl-redline-${GITHUB_SHA}-cli.zip" .)
           (cd dist/ops && zip -q -r "../spl-redline-${GITHUB_SHA}-ops.zip" .)
