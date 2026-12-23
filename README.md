@@ -16,6 +16,10 @@ e-signatures modeled on 21 CFR Part 11. Built with ASP.NET Core and SQL Server.
 
 Signatures are modeled on 21 CFR Part 11. This is a portfolio project, not a validated or compliant system.
 
+The feature MVP is complete. `v0.1.0` is waiting on the release baseline and an isolated IIS rehearsal. See the
+[roadmap](ROADMAP.md), [release checklist](docs/release-checklist.md), [deployment runbook](docs/deploy.md) and
+[security policy](SECURITY.md).
+
 ## Screenshots
 
 | | |
@@ -38,7 +42,7 @@ Signatures are modeled on 21 CFR Part 11. This is a portfolio project, not a val
 - **Tests:** 83 xUnit tests: parser and diff, SQL Server through Testcontainers, Playwright with axe for WCAG 2.1 AA
 - **Deploy:** IIS in-process, see [docs/deploy.md](docs/deploy.md)
 
-Design decisions are in [docs/adr](docs/adr).
+Design decisions are in [docs/adr](docs/adr). Release changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it
 
@@ -111,4 +115,5 @@ largest label page from 170 ms to 52 ms.
 
 
 ## License
-MIT
+
+[MIT](LICENSE)

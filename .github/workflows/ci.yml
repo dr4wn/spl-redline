@@ -5,41 +5,89 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build --configuration Release
-      # browser tests drive chromium; this adds the system libraries it needs (the fixture installs the browser itself otherwise)
+      - run: dotnet restore
+      - run: dotnet build --configuration Release --no-restore
+      # Browser tests drive Chromium. This installs the browser and its system libraries.
       - run: pwsh tests/SplRedline.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
-      # integration tests start SQL Server 2022 through Testcontainers, docker is preinstalled on the runner
+      # Integration tests start SQL Server 2022 through Testcontainers; Docker is preinstalled on the runner.
       - run: dotnet test --configuration Release --no-build
 
-  package:
-    needs: test
+  security:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: scan Git history for secrets
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            --output /tmp/gitleaks.tar.gz
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
-      # framework-dependent output runs on IIS with the Hosting Bundle; the cli carries migrate and import
-      - run: dotnet publish src/SplRedline.Web --configuration Release --output out/web
-      - run: dotnet publish src/SplRedline.Cli --configuration Release --output out/cli
-      - run: cp -r deploy docs/deploy.md out/
-      - name: web.config targets in-process hosting
-        run: grep -q 'hostingModel="inprocess"' out/web/web.config
-      - name: cli ships the reference datasets
+      # Directory.Build.props makes NU1900-NU1904 errors and audits transitive packages.
+      - run: dotnet restore
+      - run: dotnet package list --vulnerable --include-transitive --no-restore
+
+  package:
+    needs: [test, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/SplRedline.Web --configuration Release --output stage/web
+      - run: dotnet publish src/SplRedline.Cli --configuration Release --output stage/cli
+      - name: build checksummed release bundles
         run: |
-          count=$(jq '[to_entries[] | select(.key | startswith("_") | not) | .value[].setId] | unique | length' out/cli/reference/datasets.json)
+          mkdir -p dist/ops
+          cp -r deploy dist/ops/
+          cp docs/deploy.md docs/release-checklist.md ROADMAP.md CHANGELOG.md SECURITY.md LICENSE dist/ops/
+          (cd stage/web && zip -q -r "../../dist/spl-redline-${GITHUB_SHA}-web.zip" .)
+          (cd stage/cli && zip -q -r "../../dist/spl-redline-${GITHUB_SHA}-cli.zip" .)
+          (cd dist/ops && zip -q -r "../spl-redline-${GITHUB_SHA}-ops.zip" .)
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+      - name: web bundle targets in-process IIS hosting
+        run: unzip -p "dist/spl-redline-${GITHUB_SHA}-web.zip" web.config | grep -q 'hostingModel="inprocess"'
+      - name: CLI bundle ships the reference datasets
+        run: |
+          unzip -q "dist/spl-redline-${GITHUB_SHA}-cli.zip" -d verify-cli
+          count=$(jq '[to_entries[] | select(.key | startswith("_") | not) | .value[].setId] | unique | length' verify-cli/reference/datasets.json)
           echo "$count unique set ids"
           test "$count" -ge 20
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: spl-redline-${{ github.sha }}
-          path: out/
-          retention-days: 30
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90

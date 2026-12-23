@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to SPL Redline are recorded here. The format follows Keep a Changelog, and versions follow Semantic
+Versioning.
+
+## [0.1.0] - Unreleased
+
+### Added
+
+- DailyMed SPL import, version history, section rendering and redline comparison
+- Draft, review, approval, effective, rejection, withdrawal and send-back workflows
+- ASP.NET Core Identity with role enforcement, lockout and password re-entry for signatures
+- SQL-computed content hashes, append-only audit records and execute-only application access
+- Razor Pages UI, JSON APIs, workflow simulation and accessible browser coverage
+- SQL Server migrations, IIS configuration, CI packaging and deployment documentation
+- Dependency auditing, secret scanning, Dependabot and checksummed release bundles
+
+### Security
+
+- Production cookies are secure, HTTP-only and SameSite Strict.
+- Production responses use HSTS, a restrictive CSP, anti-framing and MIME-sniffing protection.
+- Data Protection keys persist outside the release directory and use DPAPI on Windows.
+- The readiness probe now exercises a required stored procedure through the runtime login.
+
+Before tagging `v0.1.0`, replace `Unreleased` with the release date.

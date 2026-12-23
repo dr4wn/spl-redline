@@ -157,7 +157,7 @@ public class WebTests(WebFixture web) : IClassFixture<WebFixture>
     }
 
     [Fact]
-    public async Task Health_check_reaches_sql_as_the_app_login()
+    public async Task Health_check_executes_a_required_proc_as_the_app_login()
     {
         var resp = await Client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
