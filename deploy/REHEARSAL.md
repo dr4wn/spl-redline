@@ -10,6 +10,7 @@ Copy this file for each rehearsal. Use synthetic data only. Attach command outpu
 - Release tag and commit:
 - Web ZIP SHA-256:
 - CLI ZIP SHA-256:
+- Ops ZIP SHA-256:
 - Windows Server version:
 - IIS and ASP.NET Core Hosting Bundle version:
 - Hostname and certificate thumbprint/expiry:

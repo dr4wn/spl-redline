@@ -94,7 +94,12 @@ if (-not (Get-WebGlobalModule -Name AspNetCoreModuleV2 -ErrorAction SilentlyCont
     throw 'AspNetCoreModuleV2 is not installed. Install or repair the ASP.NET Core Hosting Bundle for .NET 10.'
 }
 $runtimes = & dotnet --list-runtimes
-if ($LASTEXITCODE -ne 0 -or $runtimes -notmatch 'Microsoft\.AspNetCore\.App 10\.') {
+$dotnetExitCode = $LASTEXITCODE
+$hasRequiredRuntime = $false
+if ($dotnetExitCode -eq 0) {
+    $hasRequiredRuntime = & (Join-Path $PSScriptRoot 'Test-AspNetCoreRuntime.ps1') -RuntimeList @($runtimes)
+}
+if (-not $hasRequiredRuntime) {
     throw 'Microsoft.AspNetCore.App 10.x is not installed.'
 }
 

@@ -20,7 +20,7 @@ These settings live on GitHub and cannot be enforced by repository files:
 - [ ] Run `dotnet restore`, `dotnet build --configuration Release` and `dotnet test --configuration Release`.
 - [ ] Confirm the CI `test`, `security` and `package` jobs pass.
 - [ ] Download the package artifact and verify `SHA256SUMS`.
-- [ ] Review the web and CLI ZIP contents. Confirm `web.config`, `LICENSE`, deployment files and datasets are present.
+- [ ] Review the web, CLI and ops ZIP contents. Confirm `web.config`, `LICENSE`, deployment files and datasets are present.
 
 ## Tag and publish
 
@@ -37,7 +37,8 @@ GitHub Release with versioned ZIP files and SHA-256 checksums.
 ## Deployment evidence
 
 - [ ] Record the release URL, tag and full commit SHA.
-- [ ] Record the SHA-256 of the deployed web and CLI ZIP files.
+- [ ] Record the SHA-256 of the deployed web, CLI and ops ZIP files.
 - [ ] Retain this release and the previous known-good release outside ephemeral CI artifact storage.
+- [ ] Complete `deploy/DEPLOYMENT-INPUTS.md` with nonsecret values and secret-store references.
 - [ ] Complete `deploy/REHEARSAL.md` before the first controlled deployment.
 - [ ] Record the database backup, migration output, smoke results, rollback owner and observation window.

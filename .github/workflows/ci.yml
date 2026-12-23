@@ -25,6 +25,20 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
+      - name: deployment runtime detection handles standard runtime lists
+        shell: pwsh
+        run: |
+          $standard = @(
+            'Microsoft.AspNetCore.App 10.0.16 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]'
+            'Microsoft.NETCore.App 10.0.16 [/usr/share/dotnet/shared/Microsoft.NETCore.App]'
+          )
+          if (-not (& ./deploy/Test-AspNetCoreRuntime.ps1 -RuntimeList $standard)) {
+            throw 'ASP.NET Core 10 was not detected in a standard multi-runtime list.'
+          }
+          $unsupported = @('Microsoft.AspNetCore.App 9.0.13 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]')
+          if (& ./deploy/Test-AspNetCoreRuntime.ps1 -RuntimeList $unsupported) {
+            throw 'An unsupported ASP.NET Core runtime was accepted.'
+          }
       - run: dotnet restore
       - run: dotnet build --configuration Release --no-restore
       # Browser tests drive Chromium. This installs the browser and its system libraries.
