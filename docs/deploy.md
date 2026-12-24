@@ -80,6 +80,11 @@ The installer verifies the certificate, private key, Hosting Bundle, .NET 10 run
 updates the app pool, HTTPS SNI binding, site ACL, external DPAPI key directory and app-pool environment variables. It
 does not print the connection string or pass it to `appcmd`.
 
+If an operator preconfigures a custom app-pool identity, pass `-SkipAppPoolIdentityConfiguration` together with
+`-AppPoolAclIdentity 'DOMAIN\account'`. The installer will preserve that identity while granting it the required site
+and key-directory access. Use `-SkipAppPoolRestart` only when the caller will start or recycle the pool after finishing
+its identity configuration.
+
 `applicationHost.config` still contains the runtime connection string. This script does not encrypt that value. It is
 protected by the file's Windows ACL unless the operator separately configures IIS configuration encryption. Restrict
 and back up the file through normal IIS administration, and never include it in release artifacts or support bundles.

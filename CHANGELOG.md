@@ -23,6 +23,12 @@ Versioning.
 ### Fixed
 
 - The IIS installer now recognizes ASP.NET Core 10 when `dotnet --list-runtimes` returns multiple installed runtimes.
+- IIS environment variables are committed only after all required attributes are populated and are not echoed to the
+  deployment log.
+- IIS site and certificate bindings use one `Microsoft.Web.Administration` commit, avoiding `New-Website` failures on
+  Windows rehearsal hosts.
+- The deployment smoke test now preserves HTTP error status and response bodies instead of masking them with a
+  missing `Content` property error.
 
 ### Security
 
