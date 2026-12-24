@@ -12,7 +12,24 @@ function Get-Response([uri] $Uri) {
         return Invoke-WebRequest -Uri $Uri -UseBasicParsing -MaximumRedirection 0
     }
     catch {
-        if ($_.Exception.Response) { return $_.Exception.Response }
+        if ($_.Exception.Response) {
+            $response = $_.Exception.Response
+            $content = ''
+            $stream = $response.GetResponseStream()
+            if ($stream) {
+                try {
+                    $reader = New-Object IO.StreamReader($stream)
+                    try { $content = $reader.ReadToEnd() }
+                    finally { $reader.Dispose() }
+                }
+                finally { $stream.Dispose() }
+            }
+            return [pscustomobject]@{
+                StatusCode = [int] $response.StatusCode
+                Content = $content
+                Headers = $response.Headers
+            }
+        }
         throw
     }
 }

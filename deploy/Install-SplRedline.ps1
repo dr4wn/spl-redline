@@ -21,7 +21,10 @@ param(
     [string] $SiteName = 'spl-redline',
     [int] $Port = 443,
     [string] $SitePath = 'C:\inetpub\spl-redline',
-    [string] $KeyPath = 'C:\inetpub\spl-redline-keys'
+    [string] $KeyPath = 'C:\inetpub\spl-redline-keys',
+    [string] $AppPoolAclIdentity,
+    [switch] $SkipAppPoolIdentityConfiguration,
+    [switch] $SkipAppPoolRestart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,10 +59,50 @@ function Set-AppPoolEnvironment([string] $PoolName, [hashtable] $Values) {
             if (-not $item) {
                 $item = $variables.CreateElement('add')
                 $item.SetAttributeValue('name', [string] $entry.Key)
-                $variables.Add($item)
+                # IIS validates required attributes when the element enters the collection.
+                $item.SetAttributeValue('value', [string] $entry.Value)
+                $variables.Add($item) | Out-Null
             }
-            $item.SetAttributeValue('value', [string] $entry.Value)
+            else {
+                $item.SetAttributeValue('value', [string] $entry.Value)
+            }
         }
+        $manager.CommitChanges()
+    }
+    finally {
+        $manager.Dispose()
+    }
+}
+
+function Set-IisSite(
+    [string] $Name,
+    [string] $PoolName,
+    [string] $PhysicalPath,
+    [string] $BindingInformation,
+    [Security.Cryptography.X509Certificates.X509Certificate2] $Certificate
+) {
+    $assembly = Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll'
+    if (-not ('Microsoft.Web.Administration.ServerManager' -as [type])) { Add-Type -Path $assembly }
+
+    $manager = [Microsoft.Web.Administration.ServerManager]::new()
+    try {
+        $site = $manager.Sites | Where-Object Name -eq $Name | Select-Object -First 1
+        if (-not $site) {
+            $site = $manager.Sites.Add($Name, 'https', $BindingInformation, $PhysicalPath)
+        }
+
+        $application = $site.Applications['/']
+        $application.ApplicationPoolName = $PoolName
+        $application.VirtualDirectories['/'].PhysicalPath = $PhysicalPath
+        $site.ServerAutoStart = $true
+
+        $binding = $site.Bindings | Where-Object {
+            $_.Protocol -eq 'https' -and $_.BindingInformation -eq $BindingInformation
+        } | Select-Object -First 1
+        if (-not $binding) { $binding = $site.Bindings.Add($BindingInformation, 'https') }
+        $binding.SslFlags = 1
+        $binding.CertificateHash = $Certificate.GetCertHash()
+        $binding.CertificateStoreName = 'My'
         $manager.CommitChanges()
     }
     finally {
@@ -75,6 +118,7 @@ if ($Port -lt 1 -or $Port -gt 65535) { throw 'Port must be between 1 and 65535.'
 $SitePath = Resolve-DeploymentPath $SitePath 'SitePath'
 $KeyPath = Resolve-DeploymentPath $KeyPath 'KeyPath'
 if ($SitePath -eq $KeyPath) { throw 'SitePath and KeyPath must be different.' }
+if ([string]::IsNullOrWhiteSpace($AppPoolAclIdentity)) { $AppPoolAclIdentity = "IIS AppPool\$SiteName" }
 
 $thumbprint = ($CertificateThumbprint -replace '\s', '').ToUpperInvariant()
 $certificate = Get-Item -LiteralPath "Cert:\LocalMachine\My\$thumbprint" -ErrorAction SilentlyContinue
@@ -109,17 +153,29 @@ if (-not $PSCmdlet.ShouldProcess("IIS site $SiteName", 'Create or update applica
 
 foreach ($dir in $SitePath, $KeyPath) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 
-if (-not (Test-Path "IIS:\AppPools\$SiteName")) { New-WebAppPool -Name $SiteName | Out-Null }
-$poolPath = "IIS:\AppPools\$SiteName"
-Set-ItemProperty $poolPath -Name managedRuntimeVersion -Value ''
-Set-ItemProperty $poolPath -Name processModel.identityType -Value ApplicationPoolIdentity
-Set-ItemProperty $poolPath -Name processModel.loadUserProfile -Value $true
-Set-ItemProperty $poolPath -Name startMode -Value AlwaysRunning
+if ($SkipAppPoolIdentityConfiguration) {
+    $assembly = Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll'
+    if (-not ('Microsoft.Web.Administration.ServerManager' -as [type])) { Add-Type -Path $assembly }
+    $poolManager = [Microsoft.Web.Administration.ServerManager]::new()
+    try {
+        if (-not ($poolManager.ApplicationPools | Where-Object Name -eq $SiteName | Select-Object -First 1)) {
+            throw "Caller-managed IIS application pool was not found: $SiteName"
+        }
+    }
+    finally { $poolManager.Dispose() }
+}
+else {
+    if (-not (Test-Path "IIS:\AppPools\$SiteName")) { New-WebAppPool -Name $SiteName | Out-Null }
+    $poolPath = "IIS:\AppPools\$SiteName"
+    Set-ItemProperty $poolPath -Name managedRuntimeVersion -Value ''
+    Set-ItemProperty $poolPath -Name processModel.identityType -Value ApplicationPoolIdentity
+    Set-ItemProperty $poolPath -Name processModel.loadUserProfile -Value $true
+    Set-ItemProperty $poolPath -Name startMode -Value AlwaysRunning
+}
 
-$identity = "IIS AppPool\$SiteName"
-& icacls $KeyPath /inheritance:r /grant:r "${identity}:(OI)(CI)M" '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+& icacls $KeyPath /inheritance:r /grant:r "${AppPoolAclIdentity}:(OI)(CI)M" '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Failed to set the Data Protection key ACL on $KeyPath." }
-& icacls $SitePath /grant:r "${identity}:(OI)(CI)RX" | Out-Null
+& icacls $SitePath /grant:r "${AppPoolAclIdentity}:(OI)(CI)RX" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Failed to set the site ACL on $SitePath." }
 
 Set-AppPoolEnvironment $SiteName @{
@@ -129,27 +185,16 @@ Set-AppPoolEnvironment $SiteName @{
     'DataProtection__KeyPath' = $KeyPath
 }
 
-$site = Get-Website | Where-Object Name -eq $SiteName | Select-Object -First 1
-if (-not $site) {
-    New-Website -Name $SiteName -PhysicalPath $SitePath -ApplicationPool $SiteName -Port $Port -HostHeader $HostName -Ssl -SslFlags 1 | Out-Null
-}
-else {
-    Set-ItemProperty "IIS:\Sites\$SiteName" -Name physicalPath -Value $SitePath
-    Set-ItemProperty "IIS:\Sites\$SiteName" -Name applicationPool -Value $SiteName
-}
-
 $bindingInformation = "*:${Port}:${HostName}"
-$binding = Get-WebBinding -Name $SiteName -Protocol https | Where-Object bindingInformation -eq $bindingInformation | Select-Object -First 1
-if (-not $binding) {
-    New-WebBinding -Name $SiteName -Protocol https -Port $Port -HostHeader $HostName -SslFlags 1 | Out-Null
-    $binding = Get-WebBinding -Name $SiteName -Protocol https | Where-Object bindingInformation -eq $bindingInformation | Select-Object -First 1
-}
-$binding.AddSslCertificate($thumbprint, 'My')
+Set-IisSite -Name $SiteName -PoolName $SiteName -PhysicalPath $SitePath `
+    -BindingInformation $bindingInformation -Certificate $certificate
 
 if (Test-Path -LiteralPath (Join-Path $SitePath 'SplRedline.Web.dll')) {
-    Restart-WebAppPool -Name $SiteName
-    if ((Get-Website | Where-Object Name -eq $SiteName | Select-Object -First 1).State -ne 'Started') {
-        Start-Website -Name $SiteName
+    if (-not $SkipAppPoolRestart) {
+        Restart-WebAppPool -Name $SiteName
+        if ((Get-Website | Where-Object Name -eq $SiteName | Select-Object -First 1).State -ne 'Started') {
+            Start-Website -Name $SiteName
+        }
     }
 }
 else {
