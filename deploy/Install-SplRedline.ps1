@@ -23,6 +23,7 @@ param(
     [string] $SitePath = 'C:\inetpub\spl-redline',
     [string] $KeyPath = 'C:\inetpub\spl-redline-keys',
     [string] $AppPoolAclIdentity,
+    [string] $DeploymentIdentity,
     [switch] $SkipAppPoolIdentityConfiguration,
     [switch] $SkipAppPoolRestart
 )
@@ -117,7 +118,8 @@ if ($Port -lt 1 -or $Port -gt 65535) { throw 'Port must be between 1 and 65535.'
 
 $SitePath = Resolve-DeploymentPath $SitePath 'SitePath'
 $KeyPath = Resolve-DeploymentPath $KeyPath 'KeyPath'
-if ($SitePath -eq $KeyPath) { throw 'SitePath and KeyPath must be different.' }
+if ($SitePath -eq $KeyPath -or $SitePath.StartsWith("$KeyPath\", 'OrdinalIgnoreCase') -or
+    $KeyPath.StartsWith("$SitePath\", 'OrdinalIgnoreCase')) { throw 'SitePath and KeyPath must be separate directories.' }
 if ([string]::IsNullOrWhiteSpace($AppPoolAclIdentity)) { $AppPoolAclIdentity = "IIS AppPool\$SiteName" }
 
 $thumbprint = ($CertificateThumbprint -replace '\s', '').ToUpperInvariant()
@@ -175,8 +177,8 @@ else {
 
 & icacls $KeyPath /inheritance:r /grant:r "${AppPoolAclIdentity}:(OI)(CI)M" '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Failed to set the Data Protection key ACL on $KeyPath." }
-& icacls $SitePath /grant:r "${AppPoolAclIdentity}:(OI)(CI)RX" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Failed to set the site ACL on $SitePath." }
+& (Join-Path $PSScriptRoot 'Set-SplRedlineWebAcl.ps1') -SitePath $SitePath `
+    -RuntimeIdentity $AppPoolAclIdentity -DeploymentIdentity $DeploymentIdentity
 
 Set-AppPoolEnvironment $SiteName @{
     'ASPNETCORE_ENVIRONMENT'  = 'Production'
