@@ -104,6 +104,11 @@ jobs:
           (cd stage/cli && zip -q -r "../../dist/spl-redline-${GITHUB_SHA}-cli.zip" .)
           (cd dist/ops && zip -q -r "../spl-redline-${GITHUB_SHA}-ops.zip" .)
           (cd dist && sha256sum *.zip > SHA256SUMS)
+      - name: test the verifier and check the packaged bundles
+        shell: pwsh
+        run: |
+          ./tests/Test-SplRedlineBundles.ps1
+          ./deploy/Test-SplRedlineBundles.ps1 -Directory dist -Version $env:GITHUB_SHA
       - name: web bundle targets in-process IIS hosting
         run: unzip -p "dist/spl-redline-${GITHUB_SHA}-web.zip" web.config | grep -q 'hostingModel="inprocess"'
       - name: CLI bundle ships the reference datasets
