@@ -204,6 +204,13 @@ public class BrowserTests(BrowserFixture fx) : IClassFixture<BrowserFixture>
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign and submit for review" }).ClickAsync();
         await Assertions.Expect(page.Locator("h1 .badge")).ToHaveTextAsync("In review");
         await AssertAccessible(page);
+
+        var changePath = new Uri(page.Url).AbsolutePath;
+        await page.GetByRole(AriaRole.Link, new() { Name = "Dashboard" }).ClickAsync();
+        await Assertions.Expect(page.Locator($".change-list:not(.activity) a[href='{changePath}']")).ToBeVisibleAsync();
+        await AssertAccessible(page);
+        await page.SetViewportSizeAsync(320, 740);
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
     }
 
     // dark mode pinned by the footer switch, account menu opened from the keyboard, user admin page, sign out from the menu

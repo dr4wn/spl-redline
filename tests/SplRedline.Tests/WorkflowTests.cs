@@ -139,6 +139,7 @@ public class WorkflowTests(SqlServerFixture sql) : IClassFixture<SqlServerFixtur
         await Flow.SubmitAsync(draft, author, await CurrentHash(draft));
 
         Assert.False((await Flow.GetAsync(draft))!.Header.RequiresReview);
+        Assert.Contains((await Flow.DashboardAsync()).Open, c => c.LabelVersionId == draft && c.Stage == "Approval");
         await Flow.ApproveAsync(draft, qa, await CurrentHash(draft));
     }
 
@@ -197,18 +198,28 @@ public class WorkflowTests(SqlServerFixture sql) : IClassFixture<SqlServerFixtur
         var (setId, _) = await Product();
         var (author, reviewer, qa) = (await User(Roles.Author), await User(Roles.Reviewer), await User(Roles.QAApprover));
         var draft = await Flow.CreateDraftAsync(setId, author, "Dose", "Why");
+        async Task<string> Stage() => (await Flow.DashboardAsync()).Open.Single(c => c.LabelVersionId == draft).Stage;
+        Assert.Equal("Draft", await Stage());
         await Edit(draft, author, IsHighRiskWithDose, ChangeDose);
         await Flow.SubmitAsync(draft, author, await CurrentHash(draft));
+        Assert.Equal("Review", await Stage());
         await Flow.SignReviewAsync(draft, reviewer, await CurrentHash(draft));
+        Assert.Equal("Approval", await Stage());
 
         Assert.Equal(422, await Status(() => Flow.SendBackAsync(draft, qa, " ")));
         await Flow.SendBackAsync(draft, qa, "Cite the labeler notice");
         await Flow.SubmitAsync(draft, author, await CurrentHash(draft));
 
         // same content, but the review predates this submission
+        Assert.Equal("Review", await Stage());
         Assert.Equal(409, await Status(async () => await Flow.ApproveAsync(draft, qa, await CurrentHash(draft))));
         await Flow.SignReviewAsync(draft, reviewer, await CurrentHash(draft));
         await Flow.ApproveAsync(draft, qa, await CurrentHash(draft));
+        Assert.Equal("Approved", await Stage());
+        await Flow.MakeEffectiveAsync(draft, qa, null);
+        var dashboard = await Flow.DashboardAsync();
+        Assert.DoesNotContain(dashboard.Open, c => c.LabelVersionId == draft);
+        Assert.Contains(dashboard.Recent, e => e.LabelVersionId == draft && e.ActionName == "Made effective");
     }
 
     [Fact]

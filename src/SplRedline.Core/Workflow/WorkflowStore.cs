@@ -18,6 +18,12 @@ public sealed record TransitionRow(string? FromStatus, string ToStatus, string U
 
 public sealed record WorkflowInfo(WorkflowHeader Header, IReadOnlyList<SignatureRow> Signatures, IReadOnlyList<TransitionRow> Transitions);
 
+public sealed record OpenChange(int LabelVersionId, string Title, string Product, string Author,
+    DateTime CreatedUtc, bool IsSynthetic, string Stage);
+public sealed record ChangeActivity(int LabelVersionId, string Title, string Actor, string ActionName,
+    DateTime OccurredUtc, bool IsSynthetic);
+public sealed record Dashboard(IReadOnlyList<OpenChange> Open, IReadOnlyList<ChangeActivity> Recent);
+
 public sealed record AuditRow(long AuditEventId, DateTime OccurredUtc, string UserId, string UserName,
     string EntityType, int EntityId, string Action, string? Detail, bool IsSynthetic);
 
@@ -33,6 +39,14 @@ public sealed class WorkflowException(int status, string message) : Exception(me
 public sealed class WorkflowStore(string connectionString)
 {
     readonly LabelReadStore _read = new(connectionString);
+
+    public Task<Dashboard> DashboardAsync(CancellationToken ct = default) =>
+        Run(async db =>
+        {
+            using var grid = await db.QueryMultipleAsync(Proc("dbo.usp_Dashboard", new { }, ct));
+            return new Dashboard((await grid.ReadAsync<OpenChange>()).ToList(),
+                (await grid.ReadAsync<ChangeActivity>()).ToList());
+        });
 
     public Task<int> CreateDraftAsync(Guid setId, string userId, string title, string justification, CancellationToken ct = default) =>
         Run(db => db.QuerySingleAsync<int>(Proc("dbo.usp_Draft_Create",

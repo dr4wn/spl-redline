@@ -7,6 +7,12 @@ e-signatures modeled on 21 CFR Part 11. Built with ASP.NET Core and SQL Server.
 
 ## What it does
 
+Sign in and open **Dashboard** (`/dashboard`) for team queues and the ten most recent workflow events.
+Required reviews move to QA after a matching review in the current submission round. Changes without a
+review requirement go directly to QA. Approved changes stay open until made effective.
+Overdue includes every open stage after seven elapsed days from creation. Set `Dashboard__OverdueDays`
+to 1–3650 days to change this display threshold. Run the CLI migration through `0011_dashboard.sql` before upgrading the web app.
+
 - **Imports** every published version of a label from DailyMed and splits it into sections
 - **Redlines** any two versions word by word, and flags edits to high-risk sections or dose values as needing a reviewer
 - **Runs change control**: Draft → In review → Approved → Effective, with send back, reject and withdraw

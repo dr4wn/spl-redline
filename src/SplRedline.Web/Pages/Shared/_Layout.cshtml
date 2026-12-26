@@ -16,6 +16,10 @@
         <div class="appbar-inner">
             <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>SPL Redline</a>
             <nav class="appnav" aria-label="Main">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a href="/dashboard" aria-current="@(ViewData["Nav"] as string == "dashboard" ? "page" : null)">Dashboard</a>
+                }
                 <a href="/" aria-current="@(ViewData["Nav"] as string == "products" ? "page" : null)">Products</a>
                 @if (User.IsInRole(Roles.Admin) || User.IsInRole(Roles.QAApprover))
                 {
