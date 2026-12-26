@@ -63,6 +63,21 @@ public sealed class WebFixture : IAsyncLifetime
 public class WebTests(WebFixture web) : IClassFixture<WebFixture>
 {
     HttpClient Client => web.Client;
+
+    [Fact]
+    public async Task Dashboard_requires_login_and_shows_team_queues_without_audit_access()
+    {
+        Assert.Equal(HttpStatusCode.Redirect, (await web.NewClientNoRedirect().GetAsync("/dashboard")).StatusCode);
+        var reviewer = await SignedIn(Roles.Reviewer);
+        var response = await reviewer.GetAsync("/dashboard?queue=reviews");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("<h2>Pending reviews</h2>", html);
+        Assert.Contains("Pending approvals", html);
+        Assert.Contains("Recent activity", html);
+        Assert.DoesNotContain("href=\"/audit\"", html);
+        Assert.Contains("<h2>Overdue</h2>", await reviewer.GetStringAsync("/dashboard?queue=overdue"));
+    }
     string Compare(int from, int to) => $"/compare?from={web.VersionIds[from]}&to={web.VersionIds[to]}";
 
     [Fact]

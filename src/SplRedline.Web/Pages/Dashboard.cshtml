@@ -1,0 +1,65 @@
+@page "/dashboard"
+@model DashboardModel
+@{
+    ViewData["Title"] = "Change control";
+    ViewData["Nav"] = "dashboard";
+}
+<div class="page-head">
+    <h1>Change control</h1>
+    <p class="subhead">Team dashboard · @Model.Now.ToString("dd MMM yyyy, HH:mm") UTC</p>
+</div>
+<nav class="queues" aria-label="Filter open changes">
+    @foreach (var filter in Model.Filters)
+    {
+        <a href="/dashboard?queue=@filter.Key" aria-current="@(Model.Filter == filter.Key ? "page" : null)">
+            @filter.Label <strong>@filter.Count</strong>
+        </a>
+    }
+</nav>
+<div class="dashboard-grid">
+    <section>
+        <h2>@Model.Filters.First(f => f.Key == Model.Filter).Label</h2>
+        <p class="note">Oldest first. Changes become overdue after @Model.OverdueDays @(Model.OverdueDays == 1 ? "day" : "days") open.</p>
+        @if (Model.Shown.Count == 0)
+        {
+            <p>No changes in this queue.</p>
+        }
+        <ul class="change-list">
+        @foreach (var change in Model.Shown)
+        {
+            var stage = change.Stage switch
+            {
+                "Review" => "Needs review", "Approval" => "Needs QA approval",
+                "Approved" => "Ready to make effective", _ => "Draft"
+            };
+            <li>
+                <div>
+                    <a href="/versions/@change.LabelVersionId">#@change.LabelVersionId · @change.Title</a>
+                    @if (change.IsSynthetic) { <span class="badge synthetic">Synthetic</span> }
+                    <div>@Format.ProductName(change.Product)</div>
+                    <small class="note">@change.Author · Opened @change.CreatedUtc.ToString("dd MMM yyyy, HH:mm") UTC</small>
+                </div>
+                <div class="change-stage">
+                    <span class="badge @(change.Stage == "Review" ? "s-inreview" : change.Stage == "Draft" ? "s-draft" : "s-approved")">@stage</span>
+                    @if (Model.Overdue(change)) { <strong>Overdue</strong> }
+                </div>
+            </li>
+        }
+        </ul>
+    </section>
+    <section>
+        <h2>Recent activity</h2>
+        @if (Model.Recent.Count == 0) { <p>No workflow activity yet.</p> }
+        <ol class="change-list activity">
+        @foreach (var item in Model.Recent)
+        {
+            <li>
+                <small class="note">@item.OccurredUtc.ToString("dd MMM yyyy, HH:mm") UTC</small>
+                <div><strong>@item.ActionName</strong> · @item.Actor</div>
+                <a href="/versions/@item.LabelVersionId">#@item.LabelVersionId · @item.Title</a>
+                @if (item.IsSynthetic) { <span class="badge synthetic">Synthetic</span> }
+            </li>
+        }
+        </ol>
+    </section>
+</div>
