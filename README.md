@@ -29,6 +29,12 @@ The feature MVP is complete. `v0.1.0` is waiting on the release baseline and an 
 
 ## Screenshots
 
+The dashboard shows four synthetic changes. Two need review and two await QA approval. One change in each queue is overdue.
+
+| Dashboard in light mode | Dashboard in dark mode |
+|---|---|
+| ![Light dashboard showing four open changes and recent activity](docs/screenshots/dashboard-light.png) | ![Dark dashboard showing the same review and approval queues with two overdue changes](docs/screenshots/dashboard-dark.png) |
+
 | | |
 |---|---|
 | ![Product list](docs/screenshots/products.png) | ![Version history](docs/screenshots/product-history.png) |
