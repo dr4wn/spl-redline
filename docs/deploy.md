@@ -15,14 +15,16 @@ Download all files from the same GitHub Release:
 - `spl-redline-VERSION-ops.zip`
 - `SHA256SUMS`
 
-Verify every ZIP before opening or copying it. On a Windows PC:
+Verify every ZIP before opening or copying it. On a Windows PC, run the verifier from a trusted source checkout.
+Supply the expected version without the tag's leading v, or the full commit SHA for a CI artifact.
 
 ```powershell
-Get-FileHash .\spl-redline-*-*.zip -Algorithm SHA256
-Get-Content .\SHA256SUMS
+.\deploy\Test-SplRedlineBundles.ps1 -Directory C:\Downloads\release -Version 0.1.0 | Format-List
 ```
 
-Compare every hash exactly. Record the tag, full commit SHA and hashes in the rehearsal or deployment record.
+Proceed only if all three hashes are returned. Use only the three listed ZIPs. The checks detect differences from
+the manifest and rely on a trusted source for the manifest itself. Record the tag, full commit SHA and hashes in
+the rehearsal or deployment record.
 
 ## Inputs required before touching the server
 
