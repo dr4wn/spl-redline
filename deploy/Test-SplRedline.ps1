@@ -57,7 +57,12 @@ if ($HttpUri) {
     if ($HttpUri.Scheme -ne 'http') { throw 'HttpUri must use http.' }
     $http = Get-Response $HttpUri
     if ([int] $http.StatusCode -notin 301, 302, 307, 308) { throw "HTTP endpoint did not redirect: $([int] $http.StatusCode)." }
-    if ([string] $http.Headers['Location'] -notmatch '^https://') { throw "HTTP redirect is not HTTPS: $($http.Headers['Location'])." }
+    $target = $null
+    if (-not [uri]::TryCreate([string] $http.Headers['Location'], [UriKind]::Absolute, [ref] $target) -or
+        $target.Scheme -ne 'https' -or $target.UserInfo -or
+        $target.IdnHost -ne $BaseUri.IdnHost -or $target.Port -ne $BaseUri.Port) {
+        throw "Expected HTTP redirect to https://$($BaseUri.Authority)."
+    }
 }
 
 Write-Host "PASS: $BaseUri health, login and security headers."

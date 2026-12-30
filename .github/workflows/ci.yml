@@ -39,6 +39,9 @@ jobs:
           if (& ./deploy/Test-AspNetCoreRuntime.ps1 -RuntimeList $unsupported) {
             throw 'An unsupported ASP.NET Core runtime was accepted.'
           }
+      - name: validate IIS redirect destinations offline
+        shell: pwsh
+        run: ./tests/Test-SplRedlineRedirect.ps1
       - name: deployment scripts parse
         shell: pwsh
         run: |
