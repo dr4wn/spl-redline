@@ -25,7 +25,13 @@ public class SimulationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixt
     [Fact]
     public async Task Simulated_reviewers_drive_the_workflow_and_everything_they_touch_is_flagged()
     {
-        Guid[] products = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        // The simulator mixes each set ID into the seed. With seed 3 these exercise refusals, send-backs and approval.
+        Guid[] products =
+        [
+            new("00000008-0000-0000-0000-000000000000"),
+            new("00000011-0000-0000-0000-000000000000"),
+            new("00000016-0000-0000-0000-000000000000")
+        ];
         foreach (var setId in products)
             await new LabelImporter(new FixtureSource(35) { SetId = setId }, sql.AppCs).ImportAsync(setId, "test");
 
