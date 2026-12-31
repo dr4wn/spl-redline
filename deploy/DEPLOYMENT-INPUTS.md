@@ -28,7 +28,7 @@ references only. Never put passwords or connection strings in this file, Git, an
 - Certificate has a private key and expires more than 14 days after deployment: yes / no
 - Certificate chain is trusted from the server and smoke-test client: yes / no
 - Existing HTTPS SNI binding and site-name conflict check: clear / details
-- HTTP behavior: no listener / redirect URI
+- HTTP behavior: no listener / redirect URI (the smoke test expects HTTPS on the host and port in `BaseUri`; paths and queries may differ)
 
 ## SQL Server and recovery
 
